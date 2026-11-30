@@ -52,6 +52,7 @@ corregido (límites y proyección unificados, etiqueta abajo, pines dibujados al
 vista pública; sin atribución visible en el mapa; botones de capas y pantalla completa; icono del sitio (favicon + marca)
 en Admin > Negocio.
 v2.5 (2026-11-30): favicon por defecto (auto del encabezado en SVG data URI, el mismo que la marca; applySiteIcon actualiza ese link y lo restaura al quitar el icono personalizado); botón Centro de Ayuda y su modal eliminados; nombre y teléfono ya no son obligatorios para generar el ticket.
+v2.8 (2026-11-30): ticket compacto sin blanco (canvas y PDF de altura dinámica) y sin QR; tráfico en vivo activado por defecto con clave TomTom y leyenda en el panel de capas, sin mensaje de tráfico en el badge; búsqueda por domicilio con número en varias variantes fusionando TomTom/Nominatim/Photon y parseAddress solo acepta números que empiezan por dígito; botón Panel como icono.
 -->
 <head>
 <meta charset="UTF-8">
@@ -160,7 +161,7 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 <div id="authArea" class="relative flex items-center gap-2">
 <button id="adminBtn" class="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 dark:bg-white px-3 py-1.5 text-xs font-bold text-white dark:text-slate-900 shadow-sm hover:bg-slate-800 dark:hover:bg-slate-200 transition" type="button">Iniciar sesión</button>
 <div id="authedArea" class="hidden items-center gap-2">
-<button id="panelBtn" class="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 dark:bg-white px-3 py-1.5 text-xs font-bold text-white dark:text-slate-900 shadow-sm hover:bg-slate-800 dark:hover:bg-slate-200 transition" type="button">Panel</button>
+<button id="panelBtn" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700 transition" type="button" aria-label="Ver panel" title="Ver panel"><svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect></svg></button>
 <button id="avatarBtn" aria-label="Menú de administrador" aria-haspopup="true" class="relative flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-sm" type="button"><img id="avatarImg" class="hidden h-8 w-8 rounded-full object-cover" alt="Foto de perfil del administrador"><span id="avatarInitial" class="text-xs font-black">A</span></button>
 <div id="avatarMenu" class="absolute right-0 top-11 z-50 hidden w-52 overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-floating">
 <button id="menuPanelBtn" class="flex w-full px-3.5 py-2.5 text-left text-sm font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800" type="button">Ver panel</button>
@@ -299,7 +300,7 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 <div class="text-xs font-bold text-slate-900 dark:text-white mb-1.5">Capas superpuestas (conviven con la base)</div>
 <label class="flex items-center gap-2 px-1 py-1 text-xs font-semibold text-slate-700 dark:text-slate-200"><input id="trafficChk" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-800"> Tráfico en vivo (TomTom)</label>
 <label class="flex items-center gap-2 px-1 py-1 text-xs font-semibold text-slate-700 dark:text-slate-200"><input id="incidentsChk" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-800"> Incidentes (TomTom)</label>
-<p id="trafficNote" class="hidden px-1 pb-1 text-[11px] text-slate-500 dark:text-slate-400">Tráfico e incidentes requieren clave TomTom en Admin &gt; Mapas y claves.</p>
+<p id="trafficNote" class="hidden px-1 pb-1 text-[11px] text-slate-500 dark:text-slate-400">Tráfico e incidentes requieren clave TomTom en Admin &gt; Mapas y claves.</p><div class="px-1 pb-1 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400"><span class="font-bold text-slate-700 dark:text-slate-200">Tráfico:</span> <span class="inline-block h-2 w-2 rounded-full bg-emerald-500 align-middle"></span> fluido <span class="inline-block h-2 w-2 rounded-full bg-amber-400 align-middle"></span> lento <span class="inline-block h-2 w-2 rounded-full bg-red-500 align-middle"></span> congestionado <span class="inline-block h-2 w-2 rounded-full bg-slate-400 align-middle"></span> sin datos</div>
 </div>
 <div class="border-t border-slate-100 dark:border-slate-800 px-2 py-2">
 <div class="text-xs font-bold text-slate-900 dark:text-white mb-1.5">Opciones de tránsito</div>
@@ -317,7 +318,7 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 <div class="absolute bottom-4 left-4 z-10 flex flex-wrap items-center gap-2">
 <div class="flex items-center gap-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-slate-900/95 px-3.5 py-2 text-xs shadow-md backdrop-blur">
 <div class="flex items-center gap-1 font-semibold text-slate-900 dark:text-white"><svg class="h-4 w-4 text-slate-700 dark:text-slate-300" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg><span id="mapBadge">4 min (~0.5 km)</span></div>
-<span class="text-slate-400 dark:text-slate-500">|</span><div class="text-slate-600 dark:text-slate-400" id="mapTraffic">Tráfico fluido en la zona</div>
+
 </div>
 </div>
 <div class="absolute bottom-2 right-2 z-10 hidden rounded bg-white/80 dark:bg-slate-900/80 px-2 py-0.5 text-[10px] text-slate-500 dark:text-slate-400 backdrop-blur"><span class="font-medium text-slate-700 dark:text-slate-300">Leaflet</span> | © OpenStreetMap · <span id="mapSource">OpenStreetMap</span></div>
@@ -423,7 +424,7 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 </aside>
 </div>
 </main>
-<footer class="pb-8 text-center text-xs text-slate-500 dark:text-slate-400">Movilidad Ejecutiva · Cotizador de Viajes v2.7 · Los precios se confirman en Admin.</footer>
+<footer class="pb-8 text-center text-xs text-slate-500 dark:text-slate-400">Movilidad Ejecutiva · Cotizador de Viajes v2.8 · Los precios se confirman en Admin.</footer>
 
 <!-- ============ MODAL TICKET ============ -->
 <div class="modal-back" id="ticketModal"><div class="w-full max-w-2xl rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-5 shadow-floating">
@@ -499,9 +500,9 @@ const DEFAULTS={
   mapProvider:'osm',
   cotizador:{tomtomKey:'', cartoKey:'', cartoStyle:'voyager'},
   map:{apiKey:''},
-  ticket:{showLogo:true,showQr:true,showMap:true,showBreakdown:true,showCustomer:true,showStops:true,showFolio:true,qrLink:'',qrSource:'folio',logoAlign:'left',logo:'',primary:'#0f172a',accent:'#059669',bg:'#ffffff',text:'#0f172a',font:'Inter',icon:'ticket'},
+  ticket:{showLogo:true,showMap:true,showBreakdown:true,showCustomer:true,showStops:true,showFolio:true,qrLink:'',qrSource:'folio',logoAlign:'left',logo:'',primary:'#0f172a',accent:'#059669',bg:'#ffffff',text:'#0f172a',font:'Inter',icon:'ticket'},
   transit:{routeType:'fastest',avoidTolls:false,avoidMotorways:false},
-  overlays:{traffic:false,incidents:false},
+  overlays:{traffic:true,trafficSet:false,incidents:false},
   updatedAt:0, adminAvatar:''
 };
 const LS_CFG='cotizador.config.v2', LS_CONN='cotizador.siteConnection', LS_HIST='cotizador.history.v2', LS_PIN='cotizador.localPin.v2', LS_THEME='cotizador.theme.v2', LS_FREQ='cotizador.frequent.v2', LS_AVATAR='cotizador.adminAvatar.v2';
@@ -662,7 +663,7 @@ function parseAddress(raw){
   const out={raw:t,street:'',number:'',colony:'',zip:'',city:'Manzanillo, Col.',references:'',confidence:0,missing:[]};
   if(!t)return out;
   let s=t;
-  const numM=s.match(/(?:#|no\.?|n[oº°]?\.?|numero|número)\s*([A-Za-z0-9]+-?[A-Za-z0-9]*)/i);
+  const numM=s.match(/(?:#|no\.?|n[oº°]?\.?|numero|número)\s*(\d+[A-Za-z]?(?:-[A-Za-z0-9]+)?)/i);
   if(numM){out.number=numM[1]; s=s.replace(numM[0],' ');}
   const zipM=s.match(/\b(\d{5})\b/); if(zipM){out.zip=zipM[1]; s=s.replace(zipM[0],' ');}
   const refM=s.match(/(frente a|entre|a un lado de|a lado de|cerca de|junto a|esquina con|frente al|frente del)\b(.+)$/i);
@@ -836,7 +837,7 @@ function syncLayersPanel(){
   const co=$('layersCartoOpt'); if(co)co.disabled=!cartoOk;
   const note=$('layersCartoNote'); if(note)note.classList.toggle('hidden',cartoOk);
   const tomOk=!!(config.cotizador.tomtomKey||'').trim();
-  const tc=$('trafficChk'); if(tc){tc.checked=!!(config.overlays&&config.overlays.traffic); tc.disabled=!tomOk;}
+  const tc=$('trafficChk'); if(tc){tc.checked=trafficEffective(); tc.disabled=!tomOk;}
   const ic=$('incidentsChk'); if(ic){ic.checked=!!(config.overlays&&config.overlays.incidents); ic.disabled=!tomOk;}
   const tn=$('trafficNote'); if(tn)tn.classList.toggle('hidden',tomOk);
   const rt=$('routeTypeSel'); if(rt)rt.value=(config.transit&&config.transit.routeType)||'fastest';
@@ -912,38 +913,85 @@ let searchSeq=0, activeResult=-1, lastResults=[];
 async function searchTomTom(q){
   const key=config.cotizador.tomtomKey||'';
   if(!key)return null;
-  const url='https://api.tomtom.com/search/2/search/'+encodeURIComponent(q)+'.json?key='+encodeURIComponent(key)+'&countrySet=MX&lat='+MZ.lat+'&lon='+MZ.lng+'&limit=5&language=es-MX';
+  const clean=String(q||'').replace(/#/g,' ').replace(/\s+/g,' ').trim();
+  const url='https://api.tomtom.com/search/2/search/'+encodeURIComponent(clean)+'.json?key='+encodeURIComponent(key)+'&countrySet=MX&idxSet=Addr&lat='+MZ.lat+'&lon='+MZ.lng+'&limit=10&language=es-MX';
   const r=await fetch(url); if(!r.ok)throw new Error('TomTom');
   const d=await r.json();
   return (d.results||[]).map(x=>({label:(x.address.freeformAddress||'')+(x.address.municipalitySubdivision?', '+x.address.municipalitySubdivision:''),lat:x.position.lat,lng:x.position.lon,number:x.address.streetNumber||'',street:x.address.streetName||'',colony:x.address.municipalitySubdivision||'',score:x.score||0}));
 }
 async function searchNominatim(q){
-  const url='https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&countrycodes=mx&viewbox=-104.6,18.8,-104.0,19.3&bounded=1&limit=5&q='+encodeURIComponent(q+', Manzanillo, Colima, México');
+  const url='https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&countrycodes=mx&viewbox=-104.6,18.8,-104.0,19.3&limit=10&q='+encodeURIComponent(q+', Manzanillo, Colima, México');
+  const r=await fetch(url,{headers:{Accept:'application/json'}}); if(!r.ok)throw new Error('Nominatim');
+  const d=await r.json();
+  return (d||[]).map(x=>({label:x.display_name,lat:Number(x.lat),lng:Number(x.lon),number:(x.address&&x.address.house_number)||'',street:(x.address&&(x.address.road||x.address.pedestrian))||'',colony:(x.address&&(x.address.suburb||x.address.neighbourhood||x.address.quarter))||'',score:0}));
+}
+async function searchNominatimStructured(street,number){
+  const url='https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&countrycodes=mx&limit=5&street='+encodeURIComponent(number+' '+street)+'&city=Manzanillo&state=Colima';
   const r=await fetch(url,{headers:{Accept:'application/json'}}); if(!r.ok)throw new Error('Nominatim');
   const d=await r.json();
   return (d||[]).map(x=>({label:x.display_name,lat:Number(x.lat),lng:Number(x.lon),number:(x.address&&x.address.house_number)||'',street:(x.address&&(x.address.road||x.address.pedestrian))||'',colony:(x.address&&(x.address.suburb||x.address.neighbourhood||x.address.quarter))||'',score:0}));
 }
 async function searchPhoton(q){
-  const r=await fetch('https://photon.komoot.io/api/?limit=5&q='+encodeURIComponent(q+', Manzanillo, Colima')); if(!r.ok)throw new Error('Photon');
+  const r=await fetch('https://photon.komoot.io/api/?limit=10&q='+encodeURIComponent(q+', Manzanillo, Colima')); if(!r.ok)throw new Error('Photon');
   const d=await r.json();
   return (d.features||[]).map(f=>({label:(f.properties.name||'')+' '+(f.properties.street||'')+' '+(f.properties.housenumber||'')+', '+(f.properties.city||'Manzanillo'),lat:f.geometry.coordinates[1],lng:f.geometry.coordinates[0],number:f.properties.housenumber||'',street:f.properties.street||'',colony:f.properties.district||'',score:0}));
 }
+function resultIsExact(r,p){
+  if(!p.number||!r.number)return false;
+  if(String(r.number).toLowerCase()!==String(p.number).toLowerCase())return false;
+  const st=norm(p.street||'');
+  if(!st)return true;
+  const toks=st.split(/\s+/).filter(w=>w.length>3);
+  if(!toks.length)return true;
+  const s=norm((r.street||'')+' '+(r.label||''));
+  return toks.every(t=>s.includes(t));
+}
 function rankResults(list,q){
   const p=parseAddress(q);
+  const streetNorm=norm(p.street||'');
+  const streetTokens=streetNorm.split(/\s+/).filter(w=>w.length>3);
+  const streetHit=r=>{if(!streetTokens.length)return 0;const s=norm((r.street||'')+' '+(r.label||''));return streetTokens.every(t=>s.includes(t))?1:0;};
   return list.slice().sort((a,b)=>{
-    const an=a.number&&p.number?String(a.number)===String(p.number):false;
-    const bn=b.number&&p.number?String(b.number)===String(p.number):false;
+    const aExact=resultIsExact(a,p), bExact=resultIsExact(b,p);
+    if(aExact!==bExact)return aExact?-1:1;
+    const an=a.number&&p.number?String(a.number).toLowerCase()===String(p.number).toLowerCase():false;
+    const bn=b.number&&p.number?String(b.number).toLowerCase()===String(p.number).toLowerCase():false;
     if(an!==bn)return an?-1:1;
+    const as=streetHit(a), bs=streetHit(b);
+    if(as!==bs)return as?-1:1;
+    const sa=a.score||0, sb=b.score||0;
+    if(sa!==sb)return sb-sa;
     const da=haversine(MZ.lat,MZ.lng,a.lat,a.lng), db=haversine(MZ.lat,MZ.lng,b.lat,b.lng);
     return da-db;
   });
 }
 async function geocodeList(q){
-  let list=null, source='Nominatim';
-  if(config.cotizador.tomtomKey){try{list=await searchTomTom(q); source='TomTom';}catch(e){list=null;}}
-  if(!list||!list.length){try{list=await searchNominatim(q);}catch(e){list=null;}}
-  if(!list||!list.length){try{list=await searchPhoton(q); source='Photon';}catch(e){list=[];}}
-  return {list:list||[], source};
+  const raw=String(q||'').trim();
+  const p=parseAddress(raw);
+  const clean=raw.replace(/#/g,' ').replace(/\s+/g,' ').trim();
+  const street=p.street||'';
+  const variants=[];
+  const push=v=>{v=String(v||'').replace(/#/g,' ').replace(/\s+/g,' ').trim(); if(v&&!variants.includes(v))variants.push(v);};
+  if(street&&p.number&&p.colony)push(street+' '+p.number+', '+p.colony+', Manzanillo');
+  if(street&&p.number)push(street+' '+p.number+', Manzanillo');
+  if(street)push(street+', Manzanillo');
+  if(street&&p.colony)push(street+', '+p.colony+', Manzanillo');
+  push(clean);
+  if(p.zip&&street&&p.number)push(street+' '+p.number+', '+p.zip);
+  const merged=[]; const seen=new Set(); let source='Nominatim';
+  const add=(list,src)=>{for(const r of (list||[])){if(r==null||!isFinite(r.lat)||!isFinite(r.lng))continue;const k=Number(r.lat).toFixed(5)+','+Number(r.lng).toFixed(5); if(seen.has(k))continue; seen.add(k); merged.push(r); if(src)source=src;}};
+  const hasExact=()=>merged.some(r=>resultIsExact(r,p));
+  for(const v of variants){
+    if(hasExact())break;
+    if(config.cotizador.tomtomKey){try{const l=await searchTomTom(v); if(l&&l.length){add(l,'TomTom'); if(hasExact())break;}}catch(e){}}
+    try{const l=await searchNominatim(v); if(l&&l.length){add(l,'Nominatim'); if(hasExact())break;}}catch(e){}
+  }
+  if(!merged.length){try{const l=await searchPhoton(clean); if(l&&l.length)add(l,'Photon');}catch(e){}}
+  if(!hasExact()&&p.number&&street){
+    try{const l=await searchNominatimStructured(street,p.number); if(l&&l.length)add(l,'Nominatim');}catch(e){}
+    if(!hasExact()&&config.cotizador.tomtomKey){try{const l=await searchTomTom(street+' '+p.number); if(l&&l.length)add(l,'TomTom');}catch(e){}}
+  }
+  return {list:rankResults(merged,raw), source};
 }
 function renderResultsInto(box,list,onPick){
   lastResults=list; activeResult=-1;
@@ -958,6 +1006,7 @@ async function searchDestinations(q){
   const {list,source}=await geocodeList(q);
   if(seq!==searchSeq)return;
   $('mapSource').textContent=tileProviderName()+' · '+source;
+  if(!list.length){toast('Sin resultados para ese domicilio con número; prueba sin el número o con la colonia.','error');const _box=$('destResults');_box.innerHTML='<div class="result-item" style="cursor:default">Sin resultados para ese domicilio con número; prueba sin el número o con la colonia.</div>';_box.classList.add('open');return;}
   renderResultsInto($('destResults'),rankResults(list,q),r=>{
     $('destResults').classList.remove('open');
     if(r.number)$('destNumber').value=r.number;
@@ -970,6 +1019,7 @@ async function searchOrigins(q){
   const {list,source}=await geocodeList(q);
   if(seq!==searchSeq)return;
   $('mapSource').textContent=tileProviderName()+' · '+source;
+  if(!list.length){toast('Sin resultados para ese domicilio con número; prueba sin el número o con la colonia.','error');const _box=$('originResults');_box.innerHTML='<div class="result-item" style="cursor:default">Sin resultados para ese domicilio con número; prueba sin el número o con la colonia.</div>';_box.classList.add('open');return;}
   renderResultsInto($('originResults'),rankResults(list,q),r=>{
     $('originResults').classList.remove('open');
     setOrigin(r.lat,r.lng,r.label); if(destPoint)computeRoute();
@@ -988,6 +1038,7 @@ function renderStops(){
       const q=inp.value.trim(); const box=$('stopResults'+idx); if(!box)return;
       if(q.length<3){box.classList.remove('open');return;}
       const {list}=await geocodeList(q);
+      if(!list.length)toast('Sin resultados para ese domicilio con número; prueba sin el número o con la colonia.','error');
       renderResultsInto(box,rankResults(list,q),r=>{
         box.classList.remove('open');
         stops[idx]={lat:r.lat,lng:r.lng,address:r.label};
@@ -1073,6 +1124,7 @@ function drawRoute(geo,km,min,source){
     try{map.fitBounds(routeLayer.getBounds(),{padding:[28,28]});}catch(e){}
   }
   updateMapSourceText();
+  syncOverlayLayers();
   updateEtaUI();
   updateFare();
 }
@@ -1262,7 +1314,6 @@ function ticketHtml(q,tk){
   rowsAll.push(['TOTAL',money(q.total)]);
   const rows=tk.showBreakdown?rowsAll:[['TOTAL',money(q.total)]];
   const logoUrl=tk.showLogo?(tk.logo||config.businessIcon||''):'';
-  const qrUrl=tk.showQr?qrUrlFor(q):'';
   const eta=q.etaText||etaText();
   const lab='<b class="font-semibold" style="color:'+esc(tk.accent)+'">';
   const align=tk.logoAlign||'left';
@@ -1285,7 +1336,6 @@ function ticketHtml(q,tk){
     +lab+'Vehículo</b><span>'+esc(q.vehicle)+'</span></div>'
     +(tk.showMap?'<img class="mt-3 w-full h-auto block rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100" id="ticketMapImg" alt="Mapa de la ruta" src="">':'')
     +'<table class="w-full mt-3 text-sm"><tbody>'+rows.map(r=>'<tr class="border-b border-slate-100 dark:border-slate-800"><td class="py-2">'+esc(r[0])+'</td><td class="py-2 text-right font-mono font-semibold">'+esc(r[1])+'</td></tr>').join('')+'</tbody></table>'
-    +(qrUrl?'<div class="mt-3 flex items-center gap-3"><img id="ticketQrImg" src="'+esc(qrUrl)+'" alt="Código QR del ticket" class="h-[90px] w-[90px] shrink-0 rounded-lg border border-slate-200 bg-white"><span class="text-xs">Escanea el QR para abrir el enlace del ticket o verificar el folio '+esc(q.folio)+'.</span></div>':'')
     +'</div></div>';
 }
 async function renderTicket(){
@@ -1298,13 +1348,12 @@ async function renderTicket(){
     const el=$('ticketMapImg'); if(el&&img)el.src=img;
     if(el&&!img)el.alt='Mapa no disponible en esta vista; la ruta está descrita arriba.';
   }
-  const qrEl=$('ticketQrImg'); if(qrEl)qrEl.onerror=()=>{qrEl.style.display='none';toast('No se pudo cargar el QR; el ticket se generó sin QR.','error');};
 }
 async function ticketCanvas(){
   const q=currentQuote; if(!q)return null;
   const tk=ticketCfg(); const font=ticketFontStack(tk.font);
-  const c=document.createElement('canvas'); c.width=900; c.height=1260; const x=c.getContext('2d');
-  x.fillStyle=tk.bg; x.fillRect(0,0,900,1260);
+  const c=document.createElement('canvas'); c.width=900; c.height=1400; const x=c.getContext('2d');
+  x.fillStyle=tk.bg; x.fillRect(0,0,900,1400);
   x.fillStyle=tk.primary; x.fillRect(0,0,900,110);
   const _al=tk.logoAlign||'left';
   const _lu=tk.showLogo?(tk.logo||config.businessIcon||''):'';
@@ -1345,14 +1394,16 @@ async function ticketCanvas(){
   x.font='16px '+font;
   rows.forEach(r=>{x.fillStyle=tk.text;x.fillText(r[0],30,y);x.textAlign='right';x.fillText(r[1],870,y);x.textAlign='left';y+=30;x.strokeStyle='#e2e8f0';x.beginPath();x.moveTo(30,y-8);x.lineTo(870,y-8);x.stroke();});
   y+=20;
-  if(tk.showQr){const qim=await loadImg(qrUrlFor(q)); if(qim){try{x.drawImage(qim,30,y,140,140);x.fillStyle='#6b7280';x.font='14px '+font;x.fillText('Escanea el QR para abrir el enlace del ticket.',190,y+70);}catch(e){}} else toast('No se pudo cargar el QR; el ticket se generó sin QR.','error'); y+=160;}
   x.fillStyle='#6b7280'; x.font='14px '+font; x.fillText('Cotización sujeta a confirmación. Gracias por confiar en '+config.businessName+'.',30,y);
-  return c;
+  const _h=Math.min(1400,Math.max(200,y+24));
+  const out=document.createElement('canvas'); out.width=900; out.height=_h;
+  const ox=out.getContext('2d'); ox.drawImage(c,0,0,900,_h,0,0,900,_h);
+  return out;
 }
 async function downloadPdf(){
   const q=currentQuote; if(!q)return;
   if(!ticketMapImg)await captureMapImage();
-  const {jsPDF}=window.jspdf; const doc=new jsPDF({unit:'pt',format:'a4'});
+  const {jsPDF}=window.jspdf; const _cv=await ticketCanvas(); const _pageH=Math.min(842,Math.max(240,Math.round(((_cv&&_cv.height)||700)*595/900)+64)); const doc=new jsPDF({unit:'pt',format:[595,_pageH]});
   const _td=ticketCfg(); const _pr=hexToRgb(_td.primary);
   doc.setFont(_td.font==='Serif'?'times':_td.font==='Mono'?'courier':'helvetica');
   doc.setFillColor(_pr[0],_pr[1],_pr[2]); doc.rect(0,0,595,70,'F');
@@ -1378,8 +1429,6 @@ async function downloadPdf(){
   if(q.breakdown.discount>0)rows.push(['Descuento de bienvenida','-'+money(q.breakdown.discount)]);
   rows.push(['TOTAL',money(q.total)]);
   doc.autoTable({startY:y,head:[['Concepto','Importe']],body:rows,theme:'striped',headStyles:{fillColor:_pr}});
-  let _qy=doc.lastAutoTable?doc.lastAutoTable.finalY+15:y+15;
-  if(_td.showQr){const _qim=await loadImg(qrUrlFor(q)); if(_qim){try{doc.addImage(_qim,'PNG',36,_qy,90,90);doc.setFontSize(9);doc.text('Escanea el QR para abrir el enlace del ticket.',135,_qy+45);}catch(e){toast('No se pudo cargar el QR; el ticket se generó sin QR.','error');}} else toast('No se pudo cargar el QR; el ticket se generó sin QR.','error');}
   doc.save(q.folio+'.pdf'); toast('PDF descargado.','ok');
 }
 async function downloadJpeg(){
@@ -1459,7 +1508,7 @@ function renderSocial(){
 'use strict';
 
 /* ============ v2.6: diseño del ticket, ladas, ETA y capas ============ */
-const DEFAULT_TICKET={showLogo:true,showQr:true,showMap:true,showBreakdown:true,showCustomer:true,showStops:true,showFolio:true,qrLink:'',qrSource:'folio',logoAlign:'left',logo:'',primary:'#0f172a',accent:'#059669',bg:'#ffffff',text:'#0f172a',font:'Inter',icon:'ticket'};
+const DEFAULT_TICKET={showLogo:true,showMap:true,showBreakdown:true,showCustomer:true,showStops:true,showFolio:true,qrLink:'',qrSource:'folio',logoAlign:'left',logo:'',primary:'#0f172a',accent:'#059669',bg:'#ffffff',text:'#0f172a',font:'Inter',icon:'ticket'};
 const LS_DIAL='cotizador.dialCode.v2';
 let selectedDialCode='+52'; try{selectedDialCode=localStorage.getItem(LS_DIAL)||'+52';}catch(e){}
 let routeEta=null, trafficDelayMin=0, trafficLive=false;
@@ -1479,33 +1528,19 @@ phone:'<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19
 star:'<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>'};
 const TICKET_ICON_NAMES={auto:'Auto',pin:'Pin',clock:'Reloj',shield:'Escudo',route:'Ruta',ticket:'Ticket',phone:'Teléfono',star:'Estrella'};
 function ticketIconSvg(name,cls){const inner=TICKET_ICONS[name]||TICKET_ICONS.ticket;return '<svg class="'+(cls||'h-5 w-5')+'" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">'+inner+'</svg>';}
-function qrDataFor(q){const tk=ticketCfg();const folio='Folio '+q.folio+' · Total '+money(q.total)+' · WhatsApp '+(config.whatsapp||'');const src=tk.qrSource||'folio';
-  if(src==='whatsapp'){const w=(config.whatsapp||'').replace(/\D/g,'');return w?'https://wa.me/'+w:folio;}
-  if(src==='facebook')return (config.social&&config.social.facebook)||folio;
-  if(src==='instagram')return (config.social&&config.social.instagram)||folio;
-  if(src==='website')return (config.social&&config.social.website)||folio;
-  if(src==='custom'){const u=(tk.qrLink||'').trim();return u||folio;}
-  return folio;}
-function qrSourceHint(tk0){const tk=tk0||ticketCfg();const src=tk.qrSource||'folio';const noCfg='sin configurar en Admin > Negocio — el QR usará el folio por defecto.';
-  if(src==='folio')return 'El QR codificará el folio y el total.';
-  if(src==='whatsapp'){const w=(config.whatsapp||'').replace(/\D/g,'');return w?'Usará: https://wa.me/'+w:'WhatsApp '+noCfg;}
-  if(src==='facebook')return (config.social&&config.social.facebook)?'Usará: '+config.social.facebook:'Facebook '+noCfg;
-  if(src==='instagram')return (config.social&&config.social.instagram)?'Usará: '+config.social.instagram:'Instagram '+noCfg;
-  if(src==='website')return (config.social&&config.social.website)?'Usará: '+config.social.website:'Sitio web '+noCfg;
-  return 'Escribe el enlace personalizado abajo.';}
-function qrUrlFor(q){return 'https://api.qrserver.com/v1/create-qr-code/?size=180x180&data='+encodeURIComponent(qrDataFor(q));}
 function fmtTime(d){return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');}
-function etaText(){if(!routeEta)return '';const min=Math.max(0,Math.round((routeEta.getTime()-Date.now())/60000));let s='Llegada '+fmtTime(routeEta)+' ('+min+' min)';if(trafficLive)s+=trafficDelayMin>0?' · +'+trafficDelayMin+' min por tráfico':' · sin retraso por tráfico';else s+=' · sin tráfico en vivo';return s;}
-function updateEtaUI(){const fv=$('fareEtaVal');if(fv)fv.textContent=routeEta?fmtTime(routeEta):'—';const fn=$('fareEtaNote');if(fn)fn.textContent=routeEta?(trafficLive?(trafficDelayMin>0?'+'+trafficDelayMin+' min por tráfico':'sin retraso por tráfico'):'sin tráfico en vivo'):'Calcula la ruta para ver tu llegada.';const _em=routeEta?Math.max(0,Math.round((routeEta.getTime()-Date.now())/60000)):0;const chip=$('etaChipText');if(chip)chip.textContent=routeEta?('Llega '+fmtTime(routeEta)+' · '+_em+' min'+(trafficLive&&trafficDelayMin>0?' · +'+trafficDelayMin+' min por tráfico':'')):'3 - 5 min';const mb=$('mapBadge');if(mb&&routeKm)mb.textContent=Math.round(routeMin||0)+' min (~'+(routeKm||0).toFixed(1)+' km)'+(routeEta?' · llega '+fmtTime(routeEta):'');const mt=$('mapTraffic');if(mt)mt.textContent=trafficLive?(trafficDelayMin>0?'Tráfico en vivo: +'+trafficDelayMin+' min de retraso':'Tráfico en vivo: sin retraso'):'Tráfico fluido en la zona';}
+function etaText(){if(!routeEta)return '';const min=Math.max(0,Math.round((routeEta.getTime()-Date.now())/60000));let s='Llegada '+fmtTime(routeEta)+' ('+min+' min)';if(trafficLive&&trafficDelayMin>0)s+=' · +'+trafficDelayMin+' min por tráfico';return s;}
+function updateEtaUI(){const fv=$('fareEtaVal');if(fv)fv.textContent=routeEta?fmtTime(routeEta):'—';const fn=$('fareEtaNote');if(fn)fn.textContent=routeEta?((trafficLive&&trafficDelayMin>0)?'+'+trafficDelayMin+' min por tráfico':'Llegada estimada'):'Calcula la ruta para ver tu llegada.';const _em=routeEta?Math.max(0,Math.round((routeEta.getTime()-Date.now())/60000)):0;const chip=$('etaChipText');if(chip)chip.textContent=routeEta?('Llega '+fmtTime(routeEta)+' · '+_em+' min'+(trafficLive&&trafficDelayMin>0?' · +'+trafficDelayMin+' min por tráfico':'')):'3 - 5 min';const mb=$('mapBadge');if(mb&&routeKm)mb.textContent=Math.round(routeMin||0)+' min (~'+(routeKm||0).toFixed(1)+' km)'+(routeEta?' · llega '+fmtTime(routeEta):'');}
 function updateMapSourceText(){const el=$('mapSource');if(!el)return;let s=tileProviderName()+' · '+(routeSource||'—');if(config.overlays&&config.overlays.traffic)s+=' · Tráfico';if(config.overlays&&config.overlays.incidents)s+=' · Incidentes';if(trafficLive)s+=' · Tráfico en vivo';el.textContent=s;}
-function syncOverlayLayers(){if(!map||!window.L)return;const key=(config.cotizador.tomtomKey||'').trim();if(trafficLayer){try{map.removeLayer(trafficLayer);}catch(e){}trafficLayer=null;}if(config.overlays&&config.overlays.traffic&&key){trafficLayer=L.tileLayer('https://api.tomtom.com/traffic/map/4/tile/flow/relative/{z}/{x}/{y}.png?key='+encodeURIComponent(key),{maxZoom:19,opacity:0.75}).addTo(map);}if(incidentsLayer){try{map.removeLayer(incidentsLayer);}catch(e){}incidentsLayer=null;}if(config.overlays&&config.overlays.incidents&&key){incidentsLayer=L.tileLayer('https://api.tomtom.com/traffic/map/4/tile/incidents/s3/{z}/{x}/{y}.png?key='+encodeURIComponent(key),{maxZoom:19,opacity:0.9}).addTo(map);}}
+function trafficEffective(){const ov=config.overlays||{};if(typeof ov.trafficSet==='boolean'&&ov.trafficSet)return !!ov.traffic;return !!(config.cotizador.tomtomKey||'').trim();}
+function syncOverlayLayers(){if(!map||!window.L)return;const key=(config.cotizador.tomtomKey||'').trim();if(trafficLayer){try{map.removeLayer(trafficLayer);}catch(e){}trafficLayer=null;}if(trafficEffective()&&key){trafficLayer=L.tileLayer('https://api.tomtom.com/traffic/map/4/tile/flow/relative/{z}/{x}/{y}.png?key='+encodeURIComponent(key),{maxZoom:19,opacity:0.9}).addTo(map);}if(incidentsLayer){try{map.removeLayer(incidentsLayer);}catch(e){}incidentsLayer=null;}if(config.overlays&&config.overlays.incidents&&key){incidentsLayer=L.tileLayer('https://api.tomtom.com/traffic/map/4/tile/incidents/s3/{z}/{x}/{y}.png?key='+encodeURIComponent(key),{maxZoom:19,opacity:0.9}).addTo(map);}}
 function usePreciseLocation(){if(!navigator.geolocation){toast('Tu navegador no permite GPS.','error');return;}navigator.geolocation.getCurrentPosition(p=>{const lat=p.coords.latitude,lng=p.coords.longitude,acc=Math.round(p.coords.accuracy||0);const info=$('preciseInfo');if(info)info.textContent='Ubicación precisa: '+lat.toFixed(5)+', '+lng.toFixed(5)+' · precisión ±'+acc+' m';if(map&&window.L){if(accuracyCircle){try{map.removeLayer(accuracyCircle);}catch(e){}}if(preciseMarker){try{map.removeLayer(preciseMarker);}catch(e){}}accuracyCircle=L.circle([lat,lng],{radius:Math.max(acc,10),color:'#0f172a',weight:2,fillOpacity:0.08}).addTo(map);preciseMarker=L.marker([lat,lng],{icon:markerA(),title:'Mi ubicación precisa'}).addTo(map);map.setView([lat,lng],16);}setOrigin(lat,lng,null);reverseGeocode(lat,lng,'origin');if(destPoint)computeRoute();toast('Ubicación precisa: ±'+acc+' m.','ok');},()=>toast('No se pudo obtener tu ubicación precisa.','error'),{enableHighAccuracy:true,timeout:10000,maximumAge:0});}
 const DIAL_CODES=[{c:'México',d:'+52'},{c:'Estados Unidos',d:'+1'},{c:'Canadá',d:'+1'},{c:'España',d:'+34'},{c:'Argentina',d:'+54'},{c:'Bolivia',d:'+591'},{c:'Brasil',d:'+55'},{c:'Chile',d:'+56'},{c:'Colombia',d:'+57'},{c:'Costa Rica',d:'+506'},{c:'Cuba',d:'+53'},{c:'Ecuador',d:'+593'},{c:'El Salvador',d:'+503'},{c:'Guatemala',d:'+502'},{c:'Honduras',d:'+504'},{c:'Nicaragua',d:'+505'},{c:'Panamá',d:'+507'},{c:'Paraguay',d:'+595'},{c:'Perú',d:'+51'},{c:'Puerto Rico',d:'+1'},{c:'República Dominicana',d:'+1'},{c:'Uruguay',d:'+598'},{c:'Venezuela',d:'+58'},{c:'Alemania',d:'+49'},{c:'Francia',d:'+33'},{c:'Italia',d:'+39'},{c:'Reino Unido',d:'+44'},{c:'Portugal',d:'+351'},{c:'Países Bajos',d:'+31'},{c:'Bélgica',d:'+32'},{c:'Suiza',d:'+41'},{c:'Austria',d:'+43'},{c:'Polonia',d:'+48'},{c:'Grecia',d:'+30'},{c:'Turquía',d:'+90'},{c:'Rusia',d:'+7'},{c:'Ucrania',d:'+380'},{c:'China',d:'+86'},{c:'Japón',d:'+81'},{c:'Corea del Sur',d:'+82'},{c:'India',d:'+91'},{c:'Australia',d:'+61'},{c:'Nueva Zelanda',d:'+64'},{c:'Sudáfrica',d:'+27'},{c:'Egipto',d:'+20'},{c:'Marruecos',d:'+212'},{c:'Emiratos Árabes Unidos',d:'+971'},{c:'Arabia Saudita',d:'+966'},{c:'Israel',d:'+972'}];
 function validPhoneFor(dial,digits){if(dial==='+52'||dial==='+1')return /^\d{10}$/.test(digits);return /^\d{6,15}$/.test(digits);}
 function renderDialOptions(filter){const box=$('dialOptions');if(!box)return;const q=norm(filter||'');const list=DIAL_CODES.filter(x=>!q||norm(x.c).includes(q)||x.d.replace('+','').includes(q.replace('+','')));box.innerHTML=list.length?list.map(x=>'<button type="button" class="dial-item" data-dial="'+x.d+'" data-country="'+esc(x.c)+'"><b>'+esc(x.c)+'</b><span>'+esc(x.d)+'</span></button>').join(''):'<p class="px-3 py-2 text-sm text-slate-500 dark:text-slate-400">Sin resultados para esa búsqueda.</p>';box.querySelectorAll('[data-dial]').forEach(b=>{b.onclick=()=>{selectedDialCode=b.dataset.dial;try{localStorage.setItem(LS_DIAL,selectedDialCode);}catch(e){}const lbl=$('dialBtnLabel');if(lbl)lbl.textContent=selectedDialCode;const dl=$('dialList');if(dl)dl.classList.add('hidden');const db=$('dialBtn');if(db)db.setAttribute('aria-expanded','false');const ph=$('customerPhone');if(ph)ph.focus();};});}
 function initDial(){const lbl=$('dialBtnLabel');if(lbl)lbl.textContent=selectedDialCode;const btn=$('dialBtn');if(btn)btn.onclick=e=>{e.stopPropagation();const dl=$('dialList');if(!dl)return;const open=dl.classList.toggle('hidden');btn.setAttribute('aria-expanded',String(!open));if(!open){renderDialOptions('');const s=$('dialSearch');if(s){s.value='';s.focus();}}};const s=$('dialSearch');if(s)s.addEventListener('input',()=>renderDialOptions(s.value));const ph=$('customerPhone');if(ph)ph.addEventListener('input',()=>{ph.value=ph.value.replace(/\D/g,'').slice(0,15);});document.addEventListener('click',e=>{const dl=$('dialList');if(!dl||dl.classList.contains('hidden'))return;if(!$('dialBtn').contains(e.target)&&!dl.contains(e.target)){dl.classList.add('hidden');const db=$('dialBtn');if(db)db.setAttribute('aria-expanded','false');}});}
 function openAdminTab(tab){openAdmin();renderAdminTab(tab||'negocio');}
-function ticketAdminHtml(){const tk=ticketCfg();const chk=(id,on,label)=>'<label class="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200"><input type="checkbox" id="'+id+'" class="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-800" '+(on?'checked':'')+'> '+label+'</label>';const col=(id,label,v)=>'<div><label class="'+labelCls+'">'+label+'</label><input id="'+id+'" type="color" class="'+inputCls+'" value="'+esc(v||'#0f172a')+'"></div>';return '<h3 class="font-bold text-slate-900 dark:text-white mb-3">Diseño del ticket</h3><div class="space-y-4"><div><h4 class="text-xs font-bold text-slate-900 dark:text-white mb-2">Qué se muestra en el ticket</h4><div class="grid grid-cols-2 gap-2">'+chk('tkShowLogo',tk.showLogo,'Logo')+chk('tkShowQr',tk.showQr,'Código QR')+chk('tkShowMap',tk.showMap,'Mapa de la ruta')+chk('tkShowBreakdown',tk.showBreakdown,'Desglose de tarifa')+chk('tkShowCustomer',tk.showCustomer,'Datos del cliente')+chk('tkShowStops',tk.showStops,'Paradas intermedias')+chk('tkShowFolio',tk.showFolio,'Folio y fecha')+'</div></div><div><label class="'+labelCls+'">Origen del QR</label><select id="tkQrSource" class="'+inputCls+'">'+[['folio','Folio y total (por defecto)'],['whatsapp','WhatsApp del negocio'],['facebook','Facebook'],['instagram','Instagram'],['website','Sitio web'],['custom','Enlace personalizado']].map(o=>'<option value="'+o[0]+'"'+(tk.qrSource===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select><p id="tkQrHint" class="text-xs text-slate-500 dark:text-slate-400 mt-1">'+esc(qrSourceHint())+'</p></div><div id="tkQrLinkWrap" class="'+(tk.qrSource==='custom'?'':'hidden')+'"><label class="'+labelCls+'">Enlace personalizado del QR</label><input id="tkQrLink" class="'+inputCls+'" value="'+esc(tk.qrLink||'')+'" placeholder="https://…"></div><div><label class="'+labelCls+'">Logo del ticket (vacío = usa el icono del negocio)</label><div class="flex items-start gap-3"><img id="tkLogoPreview" class="h-12 w-12 shrink-0 rounded-xl border border-slate-200 dark:border-slate-700 object-cover" src="'+esc(tk.logo||config.businessIcon||'')+'" alt="Vista previa del logo del ticket" '+((tk.logo||config.businessIcon)?'':'style="display:none"')+'><div class="flex-1 space-y-2"><input id="tkLogoFile" type="file" accept="image/png,image/jpeg,image/svg+xml" class="'+inputCls+'"><input id="tkLogoUrl" class="'+inputCls+'" value="'+esc(tk.logo||'')+'" placeholder="o pega una URL de imagen https://…"></div></div></div><div><label class="'+labelCls+'">Alineación del logo</label><select id="tkLogoAlign" class="'+inputCls+'">'+['left','center','right'].map(a=>'<option value="'+a+'"'+(tk.logoAlign===a?' selected':'')+'>'+({left:'Izquierda',center:'Centro',right:'Derecha'})[a]+'</option>').join('')+'</select></div><div class="grid grid-cols-2 sm:grid-cols-4 gap-2">'+col('tkPrimary','Color primario',tk.primary)+col('tkAccent','Color de acento',tk.accent)+col('tkBg','Color de fondo',tk.bg)+col('tkText','Color de texto',tk.text)+'</div><div><label class="'+labelCls+'">Tipografía del ticket</label><select id="tkFont" class="'+inputCls+'">'+['Inter','Sistema','Serif','Mono'].map(f=>'<option'+(tk.font===f?' selected':'')+'>'+f+'</option>').join('')+'</select></div><div><h4 class="text-xs font-bold text-slate-900 dark:text-white mb-2">Biblioteca de iconos (encabezado del ticket)</h4><div class="grid grid-cols-4 gap-2">'+Object.keys(TICKET_ICONS).map(k=>'<button type="button" class="tk-icon-btn" data-tk-icon="'+k+'" data-sel="'+(tk.icon===k?'1':'')+'">'+ticketIconSvg(k,'h-5 w-5')+'<span>'+TICKET_ICON_NAMES[k]+'</span></button>').join('')+'</div></div><div><button id="saveTicketDesign" class="rounded-xl bg-slate-900 dark:bg-white px-4 py-2.5 text-sm font-bold text-white dark:text-slate-900" type="button">Guardar diseño del ticket</button> <button id="resetTicketDesign" class="rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm font-bold text-slate-700 dark:text-slate-200" type="button">Restablecer</button></div><div><h4 class="text-xs font-bold text-slate-900 dark:text-white mb-2">Vista previa en vivo</h4><div id="ticketLivePreview" class="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700"><p class="p-3 text-sm text-slate-500 dark:text-slate-400">Generando vista previa…</p></div><p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Ejemplo: Ana Pérez · Marina Las Hadas → Av. Elías Zamora #125 · 3.2 km · 10 min. Se actualiza al cambiar cualquier control, sin guardar.</p></div><p class="text-xs text-slate-500 dark:text-slate-400">El diseño se aplica a la vista previa, al JPEG y al PDF del ticket.</p></div>';}
+function ticketAdminHtml(){const tk=ticketCfg();const chk=(id,on,label)=>'<label class="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200"><input type="checkbox" id="'+id+'" class="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-800" '+(on?'checked':'')+'> '+label+'</label>';const col=(id,label,v)=>'<div><label class="'+labelCls+'">'+label+'</label><input id="'+id+'" type="color" class="'+inputCls+'" value="'+esc(v||'#0f172a')+'"></div>';return '<h3 class="font-bold text-slate-900 dark:text-white mb-3">Diseño del ticket</h3><div class="space-y-4"><div><h4 class="text-xs font-bold text-slate-900 dark:text-white mb-2">Qué se muestra en el ticket</h4><div class="grid grid-cols-2 gap-2">'+chk('tkShowLogo',tk.showLogo,'Logo')+chk('tkShowMap',tk.showMap,'Mapa de la ruta')+chk('tkShowBreakdown',tk.showBreakdown,'Desglose de tarifa')+chk('tkShowCustomer',tk.showCustomer,'Datos del cliente')+chk('tkShowStops',tk.showStops,'Paradas intermedias')+chk('tkShowFolio',tk.showFolio,'Folio y fecha')+'</div></div><div><label class="'+labelCls+'">Logo del ticket (vacío = usa el icono del negocio)</label><div class="flex items-start gap-3"><img id="tkLogoPreview" class="h-12 w-12 shrink-0 rounded-xl border border-slate-200 dark:border-slate-700 object-cover" src="'+esc(tk.logo||config.businessIcon||'')+'" alt="Vista previa del logo del ticket" '+((tk.logo||config.businessIcon)?'':'style="display:none"')+'><div class="flex-1 space-y-2"><input id="tkLogoFile" type="file" accept="image/png,image/jpeg,image/svg+xml" class="'+inputCls+'"><input id="tkLogoUrl" class="'+inputCls+'" value="'+esc(tk.logo||'')+'" placeholder="o pega una URL de imagen https://…"></div></div></div><div><label class="'+labelCls+'">Alineación del logo</label><select id="tkLogoAlign" class="'+inputCls+'">'+['left','center','right'].map(a=>'<option value="'+a+'"'+(tk.logoAlign===a?' selected':'')+'>'+({left:'Izquierda',center:'Centro',right:'Derecha'})[a]+'</option>').join('')+'</select></div><div class="grid grid-cols-2 sm:grid-cols-4 gap-2">'+col('tkPrimary','Color primario',tk.primary)+col('tkAccent','Color de acento',tk.accent)+col('tkBg','Color de fondo',tk.bg)+col('tkText','Color de texto',tk.text)+'</div><div><label class="'+labelCls+'">Tipografía del ticket</label><select id="tkFont" class="'+inputCls+'">'+['Inter','Sistema','Serif','Mono'].map(f=>'<option'+(tk.font===f?' selected':'')+'>'+f+'</option>').join('')+'</select></div><div><h4 class="text-xs font-bold text-slate-900 dark:text-white mb-2">Biblioteca de iconos (encabezado del ticket)</h4><div class="grid grid-cols-4 gap-2">'+Object.keys(TICKET_ICONS).map(k=>'<button type="button" class="tk-icon-btn" data-tk-icon="'+k+'" data-sel="'+(tk.icon===k?'1':'')+'">'+ticketIconSvg(k,'h-5 w-5')+'<span>'+TICKET_ICON_NAMES[k]+'</span></button>').join('')+'</div></div><div><button id="saveTicketDesign" class="rounded-xl bg-slate-900 dark:bg-white px-4 py-2.5 text-sm font-bold text-white dark:text-slate-900" type="button">Guardar diseño del ticket</button> <button id="resetTicketDesign" class="rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm font-bold text-slate-700 dark:text-slate-200" type="button">Restablecer</button></div><div><h4 class="text-xs font-bold text-slate-900 dark:text-white mb-2">Vista previa en vivo</h4><div id="ticketLivePreview" class="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700"><p class="p-3 text-sm text-slate-500 dark:text-slate-400">Generando vista previa…</p></div><p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Ejemplo: Ana Pérez · Marina Las Hadas → Av. Elías Zamora #125 · 3.2 km · 10 min. Se actualiza al cambiar cualquier control, sin guardar.</p></div><p class="text-xs text-slate-500 dark:text-slate-400">El diseño se aplica a la vista previa, al JPEG y al PDF del ticket.</p></div>';}
 
 
 /* ============ Admin ============ */
@@ -1686,18 +1721,18 @@ function bindAdminTab(tab){
   if(tab==='ticket'){
     const tk=ticketCfg();
     const setChk=(id,v)=>{const el=$(id);if(el)el.checked=!!v;};
-    setChk('tkShowLogo',tk.showLogo); setChk('tkShowQr',tk.showQr); setChk('tkShowMap',tk.showMap); setChk('tkShowBreakdown',tk.showBreakdown); setChk('tkShowCustomer',tk.showCustomer); setChk('tkShowStops',tk.showStops); setChk('tkShowFolio',tk.showFolio);
+    setChk('tkShowLogo',tk.showLogo); setChk('tkShowMap',tk.showMap); setChk('tkShowBreakdown',tk.showBreakdown); setChk('tkShowCustomer',tk.showCustomer); setChk('tkShowStops',tk.showStops); setChk('tkShowFolio',tk.showFolio);
     const setVal=(id,v)=>{const el=$(id);if(el)el.value=v||'';};
-    setVal('tkQrLink',tk.qrLink); setVal('tkQrSource',tk.qrSource||'folio'); setVal('tkLogoUrl',tk.logo); setVal('tkLogoAlign',tk.logoAlign||'left'); setVal('tkPrimary',tk.primary); setVal('tkAccent',tk.accent); setVal('tkBg',tk.bg); setVal('tkText',tk.text); setVal('tkFont',tk.font);
+    setVal('tkLogoUrl',tk.logo); setVal('tkLogoAlign',tk.logoAlign||'left'); setVal('tkPrimary',tk.primary); setVal('tkAccent',tk.accent); setVal('tkBg',tk.bg); setVal('tkText',tk.text); setVal('tkFont',tk.font);
     let pendingTicketLogo=null;
     function readTicketForm(){
       const sel=document.querySelector('[data-tk-icon][data-sel="1"]');
-      return {showLogo:$('tkShowLogo').checked,showQr:$('tkShowQr').checked,showMap:$('tkShowMap').checked,showBreakdown:$('tkShowBreakdown').checked,showCustomer:$('tkShowCustomer').checked,showStops:$('tkShowStops').checked,showFolio:$('tkShowFolio').checked,qrSource:$('tkQrSource')?$('tkQrSource').value:'folio',qrLink:$('tkQrLink')?$('tkQrLink').value.trim():'',logo:pendingTicketLogo!==null?pendingTicketLogo:(($('tkLogoUrl')||{}).value||'').trim(),logoAlign:$('tkLogoAlign')?$('tkLogoAlign').value:'left',primary:$('tkPrimary').value||'#0f172a',accent:$('tkAccent').value||'#059669',bg:$('tkBg').value||'#ffffff',text:$('tkText').value||'#0f172a',font:$('tkFont').value||'Inter',icon:sel?sel.dataset.tkIcon:(tk.icon||'ticket')};
+      return {showLogo:$('tkShowLogo').checked,showMap:$('tkShowMap').checked,showBreakdown:$('tkShowBreakdown').checked,showCustomer:$('tkShowCustomer').checked,showStops:$('tkShowStops').checked,showFolio:$('tkShowFolio').checked,qrSource:(tk.qrSource||'folio'),qrLink:(tk.qrLink||''),logo:pendingTicketLogo!==null?pendingTicketLogo:(($('tkLogoUrl')||{}).value||'').trim(),logoAlign:$('tkLogoAlign')?$('tkLogoAlign').value:'left',primary:$('tkPrimary').value||'#0f172a',accent:$('tkAccent').value||'#059669',bg:$('tkBg').value||'#ffffff',text:$('tkText').value||'#0f172a',font:$('tkFont').value||'Inter',icon:sel?sel.dataset.tkIcon:(tk.icon||'ticket')};
     }
     function exampleQuote(){
       const r=computePricing(3.2,10);
       const p=config.pricing;
-      return {folio:'COT-EJEMPLO',dateText:new Date().toLocaleString('es-MX'),customer:{name:'Ana Pérez',phone:'+52 3141234567',dialCode:'+52'},origin:{address:'Marina Las Hadas, Fracc. Península, Manzanillo',lat:19.1024,lng:-104.3411},destination:{address:'Av. Elías Zamora Verduzco, Salagua, Manzanillo, Colima',lat:19.1185,lng:-104.3331,number:'125',references:''},stops:[],km:r.distance,minutes:r.minutes,roundTrip:false,vehicle:'auto',fuel:'Magna',routeSource:'TomTom',breakdown:{base:p.base,perKm:p.perKm,perMin:p.perMin,kmCost:r.kmCost,minCost:r.minCost,serviceFee:p.serviceFee,fuelCost:r.fuelCost,liters:r.liters,fuelPrice:p.fuelPrice.Magna||0,discount:r.discount,total:r.total},total:r.total,etaText:'Llegada '+fmtTime(new Date(Date.now()+10*60000))+' (10 min) · sin tráfico en vivo',trafficDelayMin:0,trafficLive:true};
+      return {folio:'COT-EJEMPLO',dateText:new Date().toLocaleString('es-MX'),customer:{name:'Ana Pérez',phone:'+52 3141234567',dialCode:'+52'},origin:{address:'Marina Las Hadas, Fracc. Península, Manzanillo',lat:19.1024,lng:-104.3411},destination:{address:'Av. Elías Zamora Verduzco, Salagua, Manzanillo, Colima',lat:19.1185,lng:-104.3331,number:'125',references:''},stops:[],km:r.distance,minutes:r.minutes,roundTrip:false,vehicle:'auto',fuel:'Magna',routeSource:'TomTom',breakdown:{base:p.base,perKm:p.perKm,perMin:p.perMin,kmCost:r.kmCost,minCost:r.minCost,serviceFee:p.serviceFee,fuelCost:r.fuelCost,liters:r.liters,fuelPrice:p.fuelPrice.Magna||0,discount:r.discount,total:r.total},total:r.total,etaText:'Llegada '+fmtTime(new Date(Date.now()+10*60000))+' (10 min)',trafficDelayMin:0,trafficLive:true};
     }
     let _liveTimer=null;
     async function refreshTicketLivePreview(){
@@ -1713,10 +1748,8 @@ function bindAdminTab(tab){
     if(tkFile)tkFile.onchange=()=>{const f=tkFile.files&&tkFile.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{pendingTicketLogo=String(rd.result||'');const pv=$('tkLogoPreview');if(pv){pv.src=pendingTicketLogo;pv.style.display='';}scheduleTicketLivePreview();};rd.readAsDataURL(f);};
     const tkUrl=$('tkLogoUrl');
     if(tkUrl)tkUrl.oninput=()=>{const v=tkUrl.value.trim();if(/^https?:\/\//i.test(v)){pendingTicketLogo=null;const pv=$('tkLogoPreview');if(pv){pv.src=v;pv.style.display='';}}scheduleTicketLivePreview();};
-    ['tkShowLogo','tkShowQr','tkShowMap','tkShowBreakdown','tkShowCustomer','tkShowStops','tkShowFolio'].forEach(id=>{const el=$(id); if(el)el.onchange=()=>scheduleTicketLivePreview();});
+    ['tkShowLogo','tkShowMap','tkShowBreakdown','tkShowCustomer','tkShowStops','tkShowFolio'].forEach(id=>{const el=$(id); if(el)el.onchange=()=>scheduleTicketLivePreview();});
     ['tkPrimary','tkAccent','tkBg','tkText'].forEach(id=>{const el=$(id); if(el)el.oninput=()=>scheduleTicketLivePreview();});
-    const tkSrc=$('tkQrSource');
-    if(tkSrc)tkSrc.onchange=()=>{const w=$('tkQrLinkWrap'); if(w)w.classList.toggle('hidden',tkSrc.value!=='custom'); const h=$('tkQrHint'); if(h)h.textContent=qrSourceHint(readTicketForm()); scheduleTicketLivePreview();};
     const tkF=$('tkFont'); if(tkF)tkF.onchange=()=>scheduleTicketLivePreview();
     const tkA=$('tkLogoAlign'); if(tkA)tkA.onchange=()=>scheduleTicketLivePreview();
     $('saveTicketDesign').onclick=async()=>{
@@ -1871,7 +1904,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   // v2.6: ladas, capas, tránsito, ubicación precisa y editor del ticket
   initDial();
   const etd=$('editTicketDesignBtn'); if(etd)etd.onclick=()=>{$('ticketModal').classList.remove('open');openAdminTab('ticket');};
-  const tc2=$('trafficChk'); if(tc2)tc2.onchange=()=>{config.overlays.traffic=tc2.checked;saveLocal();syncOverlayLayers();updateMapSourceText();};
+  const tc2=$('trafficChk'); if(tc2)tc2.onchange=()=>{config.overlays.traffic=tc2.checked;config.overlays.trafficSet=true;saveLocal();syncOverlayLayers();updateMapSourceText();};
   const ic2=$('incidentsChk'); if(ic2)ic2.onchange=()=>{config.overlays.incidents=ic2.checked;saveLocal();syncOverlayLayers();updateMapSourceText();};
   const rts=$('routeTypeSel'); if(rts)rts.onchange=()=>{config.transit.routeType=rts.value;saveLocal();if(destPoint)computeRoute();};
   const at2=$('avoidTollsChk'); if(at2)at2.onchange=()=>{config.transit.avoidTolls=at2.checked;saveLocal();if(destPoint)computeRoute();};
