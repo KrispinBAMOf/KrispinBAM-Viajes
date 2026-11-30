@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es-MX" class="h-full bg-slate-50">
 <!--
-COTIZADOR DE VIAJES v2.1 — Movilidad Ejecutiva (variante solo cotizador)
+COTIZADOR DE VIAJES v2.3 — Movilidad Ejecutiva (variante solo cotizador)
 =====================================================================
 Diseño: maqueta Stitch "Cotiza tu viaje - Movilidad Ejecutiva y
 Traslados Privados" (Tailwind, slate-900 como primario). Funcionalidad:
@@ -23,13 +23,30 @@ diseño de Supabase) viene prellenada en el bloque siteConnection de
 este archivo, con los datos enviados por la usuaria; si ella cambia la
 conexión en Admin > Conexión, localStorage ('cotizador.siteConnection')
 sigue mandando sobre el bloque. TomTom y CARTO NUNCA van en este
-archivo: se leen, si hay sesión de admin, de la Edge Function
-'cotizador-keys' (secretos CARTO_APIKEY / TOMTOM_APIKEY de Supabase,
-solo en memoria de esa sesión) y, si no está desplegada, de
-catalog_settings id=1 data.cotizador o localStorage. Sin Supabase
-funciona en local (Nominatim/Photon, OSRM, CARTO sin clave, PIN local,
-historial en localStorage). SQL opcional: cotizaciones.sql (sin cambios
+archivo con sus valores. TomTom se lee, si hay sesión de admin, de
+la Edge Function 'cotizador-keys' (secretos CARTO_APIKEY /
+TOMTOM_APIKEY de Supabase, solo en memoria de esa sesión) y, si no
+está desplegada, de catalog_settings id=1 data.cotizador o
+localStorage.
+
+MAPA: desde el 25 de septiembre de 2026 CARTO ya NO sirve sus tiles
+raster sin clave: sin ?key= el tile devuelve HTTP 200 con la marca de
+agua "API KEY REQUIRED · carto.com/basemaps/apikey". Por eso el mapa
+público es OpenStreetMap (https://tile.openstreetmap.org, sin clave)
+y CARTO solo se usa si en Admin > Mapas y claves se elige CARTO y hay
+una clave CARTO guardada en la configuración. Ojo: la Edge Function
+solo entrega la clave a los admins; para que los VISITANTES vean
+CARTO, la clave debe estar guardada en catalog_settings (legible por
+el público: restríngela por dominio en el panel de CARTO). La clave
+CARTO se pide gratis en carto.com/basemaps/apikey. Sin Supabase
+funciona en local (Nominatim/Photon, OSRM, OpenStreetMap sin clave,
+PIN local, historial en localStorage). SQL opcional: cotizaciones.sql (sin cambios
 respecto a v1).
+
+v2.3 (2026-11-30): captura del ticket redibujada en un canvas propio
+de 760x380 con tiles OSM (sin capturar el DOM, que desplazaba la ruta
+por los transforms de Leaflet); bloque de enlace de mapa desplegable,
+cerrado por defecto; borrado en Historial (por cotización y todo).
 -->
 <head>
 <meta charset="UTF-8">
@@ -178,9 +195,11 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 </div>
 </div>
 
-<!-- Enlace de mapa -->
-<div class="mt-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 p-3.5">
-<label for="mapLinkInput" class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1.5">Pegar enlace de Google Maps o Apple Maps</label>
+<!-- Enlace de mapa (desplegable, cerrado por defecto) -->
+<div class="mt-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50">
+<button id="mapLinkToggle" class="flex w-full items-center justify-between gap-2 px-3.5 py-3 text-left text-xs font-bold text-slate-700 dark:text-slate-200" type="button" aria-expanded="false" aria-controls="mapLinkBody"><span>Pegar enlace de Google Maps o Apple Maps</span><svg id="mapLinkChevron" class="h-4 w-4 shrink-0 transition-transform" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg></button>
+<div id="mapLinkBody" class="hidden px-3.5 pb-3.5">
+<label for="mapLinkInput" class="sr-only">Pegar enlace de Google Maps o Apple Maps</label>
 <div class="flex flex-col sm:flex-row gap-2">
 <input id="mapLinkInput" class="flex-1 min-w-0 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-slate-800 focus:ring-1 focus:ring-slate-800" placeholder="https://maps.app.goo.gl/… o https://maps.apple.com/?ll=19.1024,-104.3411" autocomplete="off">
 <select id="mapLinkTarget" class="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-2 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
@@ -189,6 +208,7 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 <button id="useLinkBtn" class="rounded-lg bg-slate-900 dark:bg-white px-4 py-2 text-sm font-bold text-white dark:text-slate-900 hover:bg-slate-800 transition" type="button">Usar enlace</button>
 </div>
 <p class="mt-1.5 text-[11px] leading-snug text-slate-500 dark:text-slate-400">Pídele al pasajero que te comparta su ubicación por WhatsApp (Google Maps &gt; Compartir &gt; Copiar enlace, o Apple Maps &gt; Compartir) y pégala aquí. También acepta coordenadas como <span class="font-mono">19.1024, -104.3411</span>.</p>
+</div>
 </div>
 
 <!-- Asistente IA -->
@@ -241,7 +261,7 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 <span class="text-slate-300 dark:text-slate-600">|</span><div class="text-slate-600 dark:text-slate-400" id="mapTraffic">Tráfico fluido en la zona</div>
 </div>
 </div>
-<div class="absolute bottom-2 right-2 z-[500] rounded bg-white/80 dark:bg-slate-900/80 px-2 py-0.5 text-[10px] text-slate-500 dark:text-slate-400 backdrop-blur"><span class="font-medium text-slate-700 dark:text-slate-300">Leaflet</span> | © OpenStreetMap · <span id="mapSource">CARTO</span></div>
+<div class="absolute bottom-2 right-2 z-[500] rounded bg-white/80 dark:bg-slate-900/80 px-2 py-0.5 text-[10px] text-slate-500 dark:text-slate-400 backdrop-blur"><span class="font-medium text-slate-700 dark:text-slate-300">Leaflet</span> | © OpenStreetMap · <span id="mapSource">OpenStreetMap</span></div>
 </div>
 
 <!-- Detalles del trayecto -->
@@ -338,7 +358,7 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 </aside>
 </div>
 </main>
-<footer class="pb-8 text-center text-xs text-slate-400 dark:text-slate-500">Movilidad Ejecutiva · Cotizador de Viajes v2.1 · Los precios se confirman en Admin.</footer>
+<footer class="pb-8 text-center text-xs text-slate-400 dark:text-slate-500">Movilidad Ejecutiva · Cotizador de Viajes v2.3 · Los precios se confirman en Admin.</footer>
 
 <!-- ============ MODAL AYUDA ============ -->
 <div class="modal-back" id="helpModal"><div class="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-6 shadow-floating">
@@ -399,7 +419,6 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/dist/umd/supabase.min.js"></script>
 
 <script>
@@ -421,6 +440,7 @@ const DEFAULTS={
   pricing:{base:25, perKm:8, perMin:2, serviceFee:5, discount:7, discountActive:true,
     rounding:0, roundTrip:false, includeFuel:false,
     fuelPrice:{Magna:24.50, Premium:26.40, 'Diésel':25.90}, efficiency:{moto:28, auto:13, camioneta:9}},
+  mapProvider:'osm',
   cotizador:{tomtomKey:'', cartoKey:'', cartoStyle:'voyager'},
   map:{apiKey:''}
 };
@@ -485,7 +505,7 @@ async function loadEdgeKeys(){
     storedKeys={tomtomKey:config.cotizador.tomtomKey||'',cartoKey:config.cotizador.cartoKey||''};
     if(tk)config.cotizador.tomtomKey=tk;
     if(ck)config.cotizador.cartoKey=ck;
-    edgeKeysActive=true;
+    edgeKeysActive=true; tileFallbackOsm=false; tileErrorCount=0;
     refreshTiles(); updateFare();
   }catch(e){console.warn('cotizador-keys no disponible; se usan las claves de catalog_settings/localStorage.',e);}
 }
@@ -494,6 +514,14 @@ function clearEdgeKeys(){
   config.cotizador.tomtomKey=storedKeys.tomtomKey||'';
   config.cotizador.cartoKey=storedKeys.cartoKey||'';
   edgeKeysActive=false; storedKeys={tomtomKey:'',cartoKey:''};
+  tileFallbackOsm=false; refreshTiles();
+}
+/* Origen de las claves que se muestran en Admin > Mapas y claves.
+   Nunca devuelve un valor de clave, solo de dónde vino. */
+function keyOrigin(){
+  if(edgeKeysActive)return 'Edge Function';
+  if((config.cotizador.tomtomKey||'').trim()||(config.cotizador.cartoKey||'').trim()||(config.map.apiKey||'').trim())return 'Config guardada';
+  return 'Ninguna';
 }
 async function syncToSupabase(){
   if(!supa||!adminSession)return false;
@@ -502,7 +530,7 @@ async function syncToSupabase(){
     const merged=Object.assign({},(cur&&cur.data)||{});
     merged.cotizador={tomtomKey:edgeKeysActive?storedKeys.tomtomKey||'':config.cotizador.tomtomKey||'',cartoKey:edgeKeysActive?storedKeys.cartoKey||'':config.cotizador.cartoKey||'',cartoStyle:config.cotizador.cartoStyle||'voyager'};
     merged.map={apiKey:edgeKeysActive?storedKeys.cartoKey||'':config.cotizador.cartoKey||config.map.apiKey||''};
-    merged.cotizadorConfig={businessName:config.businessName,tagline:config.tagline,whatsapp:config.whatsapp,social:config.social,origin:config.origin,pricing:config.pricing};
+    merged.cotizadorConfig={businessName:config.businessName,tagline:config.tagline,whatsapp:config.whatsapp,social:config.social,origin:config.origin,pricing:config.pricing,mapProvider:config.mapProvider||'osm'};
     const {error}=await supa.from('catalog_settings').upsert({id:1,data:merged},{onConflict:'id'});
     return !error;
   }catch(e){return false;}
@@ -663,22 +691,53 @@ function quoteText(q){
 
 <script>
 'use strict';
-/* ============ Mapa Leaflet + CARTO (dark_all en modo oscuro) ============ */
-function cartoUrl(){
-  let style=config.cotizador.cartoStyle||'voyager';
-  if(isDark()) style='dark_all';
-  const key=config.cotizador.cartoKey||config.map.apiKey||'';
-  const base=style==='dark_all'?'https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-    :style==='light_all'?'https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png'
-    :'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
-  return key?base+'?key='+encodeURIComponent(key):base;
+/* ============ Mapa Leaflet: OpenStreetMap por defecto; CARTO solo con clave ============ */
+/* Desde el 25-sep-2026 CARTO ya no sirve sus tiles raster sin clave: sin ?key= el tile
+   devuelve HTTP 200 con la marca de agua "API KEY REQUIRED · carto.com/basemaps/apikey".
+   Por eso el mapa que ven los visitantes es OpenStreetMap (sin clave) y CARTO solo se
+   usa si el proveedor es 'carto' Y hay una clave CARTO guardada en la configuración.
+   La clave de la Edge Function solo la reciben los admins; para que los visitantes
+   vean CARTO, la clave debe estar guardada en catalog_settings (Admin > Mapas y
+   claves), legible por el público y restringida por dominio en el panel de CARTO.
+   La clave CARTO se pide gratis en carto.com/basemaps/apikey. */
+let tileFallbackOsm=false, tileErrorCount=0;
+function cartoKey(){return (config.cotizador.cartoKey||config.map.apiKey||'').trim();}
+function tileProviderName(){return tileFallbackOsm?'OpenStreetMap':((config.mapProvider==='carto'&&cartoKey())?'CARTO':'OpenStreetMap');}
+function tileUrl(){
+  if(!tileFallbackOsm&&config.mapProvider==='carto'&&cartoKey()){
+    let style=config.cotizador.cartoStyle||'voyager';
+    if(isDark()) style='dark_all';
+    const base=style==='dark_all'?'https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+      :style==='light_all'?'https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png'
+      :'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
+    return base+'?key='+encodeURIComponent(cartoKey());
+  }
+  return 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+}
+function cartoUrl(){return tileUrl();}
+function tileAttribution(){return tileProviderName()==='CARTO'?'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attribution/">CARTO</a>':'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';}
+function setTiles(){
+  if(!map||!window.L)return;
+  if(tileLayer){try{map.removeLayer(tileLayer);}catch(e){} tileLayer=null;}
+  tileErrorCount=0;
+  tileLayer=L.tileLayer(tileUrl(),{maxZoom:19,attribution:tileAttribution()}).addTo(map);
+  tileLayer.on('tileerror',()=>{
+    if(tileProviderName()!=='CARTO')return;
+    tileErrorCount++;
+    if(tileErrorCount>=3&&!tileFallbackOsm){
+      tileFallbackOsm=true;
+      toast('CARTO no respondió con esa clave; mapa cambiado a OpenStreetMap.','error');
+      setTiles();
+    }
+  });
+  tileLayer.on('load',()=>{tileErrorCount=0;});
 }
 function markerA(){return L.divIcon({className:'',html:'<div class="marker-a">A</div>',iconSize:[26,26],iconAnchor:[13,13]});}
 function markerB(){return L.divIcon({className:'marker-b-wrap',html:'<div class="marker-b">B</div>',iconSize:[30,30],iconAnchor:[15,15]});}
 function initMap(){
   if(map||!window.L)return;
   map=L.map('quoteMap',{zoomControl:false}).setView([originPoint.lat,originPoint.lng],14);
-  tileLayer=L.tileLayer(cartoUrl(),{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attribution/">CARTO</a>'}).addTo(map);
+  setTiles();
   originMarker=L.marker([originPoint.lat,originPoint.lng],{draggable:true,icon:markerA(),title:'Origen'}).addTo(map);
   originMarker.bindPopup('Origen: '+esc(originPoint.address));
   originMarker.bindTooltip('Recogida',{permanent:true,direction:'top',offset:[0,-16],className:'font-bold'});
@@ -689,7 +748,7 @@ function initMap(){
   });
   setTimeout(()=>{if(map)map.invalidateSize();},300);
 }
-function refreshTiles(){if(!map||!tileLayer)return;tileLayer.setUrl(cartoUrl());}
+function refreshTiles(){if(!map)return;setTiles();}
 function setOrigin(lat,lng,address){
   originPoint={lat,lng,address:address||('Punto en mapa · '+lat.toFixed(5)+', '+lng.toFixed(5))};
   if(originMarker)originMarker.setLatLng([lat,lng]);
@@ -768,7 +827,7 @@ async function searchDestinations(q){
   const seq=++searchSeq;
   const {list,source}=await geocodeList(q);
   if(seq!==searchSeq)return;
-  $('mapSource').textContent='CARTO · '+source;
+  $('mapSource').textContent=tileProviderName()+' · '+source;
   renderResultsInto($('destResults'),rankResults(list,q),r=>{
     $('destResults').classList.remove('open');
     if(r.number)$('destNumber').value=r.number;
@@ -780,7 +839,7 @@ async function searchOrigins(q){
   const seq=++searchSeq;
   const {list,source}=await geocodeList(q);
   if(seq!==searchSeq)return;
-  $('mapSource').textContent='CARTO · '+source;
+  $('mapSource').textContent=tileProviderName()+' · '+source;
   renderResultsInto($('originResults'),rankResults(list,q),r=>{
     $('originResults').classList.remove('open');
     setOrigin(r.lat,r.lng,r.label); if(destPoint)computeRoute();
@@ -844,7 +903,7 @@ function waypoints(){return [originPoint].concat(stops.filter(s=>s.lat!=null)).c
 async function computeRoute(){
   if(!destPoint)return;
   const pts=waypoints();
-  $('mapSource').textContent='CARTO · calculando ruta…';
+  $('mapSource').textContent=tileProviderName()+' · calculando ruta…';
   const a=originPoint,b=destPoint;
   try{
     if(config.cotizador.tomtomKey){
@@ -876,7 +935,7 @@ function drawRoute(geo,km,min,source){
     routeDashLayer=L.geoJSON(geo,{style:{color:'#f8fafc',weight:2,className:'route-dash'}}).addTo(map);
     try{map.fitBounds(routeLayer.getBounds(),{padding:[28,28]});}catch(e){}
   }
-  $('mapSource').textContent='CARTO · '+source;
+  $('mapSource').textContent=tileProviderName()+' · '+source;
   updateFare();
 }
 
@@ -951,35 +1010,95 @@ function calculateQuote(){
 'use strict';
 /* ============ Ticket ============ */
 let ticketMapImg='';
+/* ============ Captura del mapa para el ticket (v2.3) ============
+   Ya NO captura el DOM de #quoteMap: Leaflet posiciona la ruta
+   con transforms y esa captura la dibujaba desplazada/cortada. Ahora
+   se redibuja en un canvas propio de 760x380: tiles OSM descargados
+   y dibujados en su sitio, ruta encima. Si los tiles fallan o tardan
+   (~4 s), se usa el dibujo esquemático (rejilla + ruta escalada + A/B). */
+function mercatorPx(lng,lat,z){const s=256*Math.pow(2,z);return [(lng+180)/360*s,(180-Math.log(Math.tan((90+lat)*Math.PI/360))/(Math.PI/180))/360*s];}
+function ticketMapView(lngLats){
+  let minLng=180,maxLng=-180,minLat=90,maxLat=-90;
+  lngLats.forEach(function(p){minLng=Math.min(minLng,p[0]);maxLng=Math.max(maxLng,p[0]);minLat=Math.min(minLat,p[1]);maxLat=Math.max(maxLat,p[1]);});
+  if(maxLng-minLng<0.0005){const c=(minLng+maxLng)/2;minLng=c-0.00025;maxLng=c+0.00025;}
+  if(maxLat-minLat<0.0005){const c=(minLat+maxLat)/2;minLat=c-0.00025;maxLat=c+0.00025;}
+  const W=760,H=380,PAD=30;
+  let z=19;
+  for(;z>0;z--){const a=mercatorPx(minLng,maxLat,z),b=mercatorPx(maxLng,minLat,z);if(b[0]-a[0]<=W-2*PAD&&b[1]-a[1]<=H-2*PAD)break;}
+  const a=mercatorPx(minLng,maxLat,z),b=mercatorPx(maxLng,minLat,z);
+  const cx=(a[0]+b[0])/2,cy=(a[1]+b[1])/2;
+  return {z:z,ox:cx-W/2,oy:cy-H/2,toXY:function(lng,lat){const p=mercatorPx(lng,lat,z);return [p[0]-(cx-W/2),p[1]-(cy-H/2)];}};
+}
+function ticketTileImg(z,tx,ty){
+  return new Promise(function(res){
+    const im=new Image(); im.crossOrigin='anonymous'; let done=false;
+    const fin=function(v){if(!done){done=true;res(v);}};
+    im.onload=function(){fin(im);}; im.onerror=function(){fin(null);};
+    im.src='https://tile.openstreetmap.org/'+z+'/'+tx+'/'+ty+'.png';
+    setTimeout(function(){fin(null);},4000);
+  });
+}
 async function captureMapImage(){
   ticketMapImg='';
-  try{
-    if(window.html2canvas){
-      const canvas=await html2canvas($('quoteMap'),{useCORS:true,logging:false,backgroundColor:'#eef2f5'});
-      ticketMapImg=canvas.toDataURL('image/jpeg',0.85);
-      if(ticketMapImg&&ticketMapImg.length>1000)return ticketMapImg;
-    }
-  }catch(e){}
-  try{
-    const c=document.createElement('canvas'); c.width=760; c.height=380;
-    const x=c.getContext('2d'); x.fillStyle='#eef2f5'; x.fillRect(0,0,760,380);
+  const W=760,H=380;
+  const coords=(routeGeo&&routeGeo.coordinates&&routeGeo.coordinates.length>1)?routeGeo.coordinates:null;
+  const linePts=coords?coords.slice():((originPoint&&destPoint)?[[originPoint.lng,originPoint.lat],[destPoint.lng,destPoint.lat]]:null);
+  const label='Ruta: '+routeKm.toFixed(2)+' km · '+Math.round(routeMin)+' min';
+  const drawMarkers=function(x,pts){
+    const dot=function(px,py,txt){x.fillStyle='#fff';x.beginPath();x.arc(px,py,16,0,7);x.fill();x.fillStyle='#0f172a';x.beginPath();x.arc(px,py,13,0,7);x.fill();x.fillStyle='#fff';x.font='bold 14px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(txt,px,py);};
+    if(pts&&pts.length>1){dot(pts[0][0],pts[0][1],'A');dot(pts[1][0],pts[1][1],'B');}
+  };
+  const drawLabel=function(x){
+    x.font='bold 15px sans-serif'; const w=x.measureText(label).width+24;
+    x.fillStyle='rgba(255,255,255,0.92)'; x.beginPath();
+    if(x.roundRect)x.roundRect(12,12,w,30,8); else x.rect(12,12,w,30);
+    x.fill(); x.fillStyle='#0f172a'; x.textAlign='left'; x.textBaseline='middle'; x.fillText(label,24,27);
+  };
+  const drawSchematic=function(x){
+    x.fillStyle='#eef2f5'; x.fillRect(0,0,W,H);
     x.strokeStyle='#dbe4ea'; x.lineWidth=1;
-    for(let i=0;i<760;i+=40){x.beginPath();x.moveTo(i,0);x.lineTo(i,380);x.stroke();}
-    for(let j=0;j<380;j+=40){x.beginPath();x.moveTo(0,j);x.lineTo(760,j);x.stroke();}
+    for(let i=0;i<W;i+=40){x.beginPath();x.moveTo(i,0);x.lineTo(i,H);x.stroke();}
+    for(let j=0;j<H;j+=40){x.beginPath();x.moveTo(0,j);x.lineTo(W,j);x.stroke();}
     const pts=[];
-    if(routeGeo&&routeGeo.coordinates&&routeGeo.coordinates.length>1){
-      const cs=routeGeo.coordinates;
+    if(coords){
+      const cs=coords;
       let minLat=90,maxLat=-90,minLng=180,maxLng=-180;
-      cs.forEach(p=>{minLng=Math.min(minLng,p[0]);maxLng=Math.max(maxLng,p[0]);minLat=Math.min(minLat,p[1]);maxLat=Math.max(maxLat,p[1]);});
-      const sx=v=>60+(v-minLng)/Math.max(maxLng-minLng,0.001)*640, sy=v=>320-(v-minLat)/Math.max(maxLat-minLat,0.001)*260;
+      cs.forEach(function(p){minLng=Math.min(minLng,p[0]);maxLng=Math.max(maxLng,p[0]);minLat=Math.min(minLat,p[1]);maxLat=Math.max(maxLat,p[1]);});
+      const sx=function(v){return 60+(v-minLng)/Math.max(maxLng-minLng,0.001)*640;}, sy=function(v){return 320-(v-minLat)/Math.max(maxLat-minLat,0.001)*260;};
       x.strokeStyle='#0f172a'; x.lineWidth=5; x.beginPath();
-      cs.forEach((p,i)=>{const px=sx(p[0]),py=sy(p[1]); i===0?x.moveTo(px,py):x.lineTo(px,py);});
+      cs.forEach(function(p,i){const px=sx(p[0]),py=sy(p[1]); i===0?x.moveTo(px,py):x.lineTo(px,py);});
       x.stroke();
       pts.push([sx(originPoint.lng),sy(originPoint.lat)],[sx(destPoint.lng),sy(destPoint.lat)]);
     } else { pts.push([90,290],[670,90]); x.strokeStyle='#0f172a'; x.lineWidth=5; x.beginPath(); x.moveTo(90,290); x.lineTo(670,90); x.stroke(); }
-    const dot=(px,py,label,color)=>{x.fillStyle=color;x.beginPath();x.arc(px,py,14,0,7);x.fill();x.fillStyle='#fff';x.font='bold 15px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(label,px,py);};
-    dot(pts[0][0],pts[0][1],'A','#0f172a'); dot(pts[1][0],pts[1][1],'B','#0f172a');
-    x.fillStyle='#232323'; x.font='bold 16px sans-serif'; x.textAlign='left'; x.fillText('Ruta: '+routeKm.toFixed(2)+' km · '+Math.round(routeMin)+' min',20,28);
+    drawMarkers(x,pts); drawLabel(x);
+  };
+  try{
+    const c=document.createElement('canvas'); c.width=W; c.height=H;
+    const x=c.getContext('2d');
+    let ok=false;
+    if(linePts){
+      try{
+        const view=ticketMapView(linePts);
+        const tx0=Math.floor(view.ox/256), tx1=Math.floor((view.ox+W-1)/256);
+        const ty0=Math.floor(view.oy/256), ty1=Math.floor((view.oy+H-1)/256);
+        const jobs=[];
+        for(let tx=tx0;tx<=tx1;tx++)for(let ty=ty0;ty<=ty1;ty++)jobs.push(ticketTileImg(view.z,tx,ty).then(function(im){return {tx:tx,ty:ty,im:im};}));
+        const tiles=await Promise.race([Promise.all(jobs),new Promise(function(res){setTimeout(function(){res(null);},4000);})]);
+        if(tiles&&tiles.every(function(t){return !!t.im;})){
+          x.fillStyle='#eef2f5'; x.fillRect(0,0,W,H);
+          tiles.forEach(function(t){x.drawImage(t.im,t.tx*256-view.ox,t.ty*256-view.oy,256,256);});
+          const px=linePts.map(function(p){return view.toXY(p[0],p[1]);});
+          x.lineJoin='round'; x.lineCap='round';
+          x.strokeStyle='#ffffff'; x.lineWidth=8; x.beginPath();
+          px.forEach(function(p,i){i===0?x.moveTo(p[0],p[1]):x.lineTo(p[0],p[1]);}); x.stroke();
+          x.strokeStyle='#0f172a'; x.lineWidth=4; x.beginPath();
+          px.forEach(function(p,i){i===0?x.moveTo(p[0],p[1]):x.lineTo(p[0],p[1]);}); x.stroke();
+          drawMarkers(x,px); drawLabel(x);
+          ok=true;
+        }
+      }catch(e){ok=false;}
+    }
+    if(!ok)drawSchematic(x);
     ticketMapImg=c.toDataURL('image/jpeg',0.9);
   }catch(e){}
   return ticketMapImg;
@@ -1075,8 +1194,8 @@ function historyHtml(){
   const h=loadHistory();
   if(!h.length)return '<p class="text-sm text-slate-500 dark:text-slate-400">Aún no hay cotizaciones guardadas.</p>';
   return '<div class="mb-2"><input id="histSearch" class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white" placeholder="Buscar por folio, cliente o destino…"></div><div id="histList">'
-    +h.map((q,i)=>'<div class="history-item rounded-xl border border-slate-200 dark:border-slate-700 p-3 mb-2" data-q="'+esc((q.folio+' '+(q.customer&&q.customer.name||'')+' '+(q.destination&&q.destination.address||'')).toLowerCase())+'"><b class="text-slate-900 dark:text-white">'+esc(q.folio)+'</b> · <span class="text-xs text-slate-500">'+esc(q.dateText||'')+'</span><br><span class="text-xs text-slate-500 dark:text-slate-400">'+esc(q.origin.address)+' → '+esc(q.destination.address)+'</span><br><b class="text-slate-900 dark:text-white">'+money(q.total)+'</b> · '+Number(q.km||0).toFixed(2)+' km · '+esc(q.vehicle||'')+'<div class="flex gap-2 mt-2"><button class="rounded-lg border border-slate-200 dark:border-slate-600 px-2.5 py-1 text-xs font-bold text-slate-700 dark:text-slate-200" data-view="'+i+'" type="button">Ver</button><button class="rounded-lg border border-slate-200 dark:border-slate-600 px-2.5 py-1 text-xs font-bold text-slate-700 dark:text-slate-200" data-dl="'+i+'" type="button">Ticket JPEG</button></div></div>').join('')
-    +'</div><button id="exportHist" class="rounded-lg border border-slate-200 dark:border-slate-600 px-3 py-2 text-xs font-bold text-slate-700 dark:text-slate-200" type="button">Exportar historial (JSON)</button>';
+    +h.map((q,i)=>'<div class="history-item rounded-xl border border-slate-200 dark:border-slate-700 p-3 mb-2" data-q="'+esc((q.folio+' '+(q.customer&&q.customer.name||'')+' '+(q.destination&&q.destination.address||'')).toLowerCase())+'"><b class="text-slate-900 dark:text-white">'+esc(q.folio)+'</b> · <span class="text-xs text-slate-500">'+esc(q.dateText||'')+'</span><br><span class="text-xs text-slate-500 dark:text-slate-400">'+esc(q.origin.address)+' → '+esc(q.destination.address)+'</span><br><b class="text-slate-900 dark:text-white">'+money(q.total)+'</b> · '+Number(q.km||0).toFixed(2)+' km · '+esc(q.vehicle||'')+'<div class="flex gap-2 mt-2"><button class="rounded-lg border border-slate-200 dark:border-slate-600 px-2.5 py-1 text-xs font-bold text-slate-700 dark:text-slate-200" data-view="'+i+'" type="button">Ver</button><button class="rounded-lg border border-slate-200 dark:border-slate-600 px-2.5 py-1 text-xs font-bold text-slate-700 dark:text-slate-200" data-dl="'+i+'" type="button">Ticket JPEG</button><button class="rounded-lg border border-red-200 dark:border-red-800 px-2.5 py-1 text-xs font-bold text-red-700 dark:text-red-400" data-del="'+i+'" type="button">Eliminar</button></div></div>').join('')
+    +'</div><div class="flex flex-wrap gap-2"><button id="exportHist" class="rounded-lg border border-slate-200 dark:border-slate-600 px-3 py-2 text-xs font-bold text-slate-700 dark:text-slate-200" type="button">Exportar historial (JSON)</button><button id="clearHist" class="rounded-lg border border-red-200 dark:border-red-800 px-3 py-2 text-xs font-bold text-red-700 dark:text-red-400" type="button">Borrar historial</button></div>';
 }
 
 /* ============ Rutas frecuentes ============ */
@@ -1127,13 +1246,13 @@ function applyConfigToUI(){
   $('brandName').textContent=config.businessName; $('brandTagline').textContent=config.tagline;
   const _v=$('vehicle').value; $('vehicle').value=['moto','auto','camioneta'].includes(_v)?_v:'auto';
   $('roundTrip').checked=!!config.pricing.roundTrip;
-  renderSocial(); updateFare(); renderItinerary();
+  renderSocial(); updateFare(); renderItinerary(); refreshTiles();
 }
 function adminTabHtml(tab){
   const p=config.pricing, c=config;
   if(tab==='negocio')return '<h3 class="font-bold text-slate-900 dark:text-white mb-3">Negocio</h3><div class="space-y-2.5"><div><label class="'+labelCls+'">Nombre del negocio</label><input id="fBizName" class="'+inputCls+'" value="'+esc(c.businessName)+'"></div><div><label class="'+labelCls+'">Eslogan</label><input id="fTagline" class="'+inputCls+'" value="'+esc(c.tagline)+'"></div><div><label class="'+labelCls+'">WhatsApp del negocio (internacional, sin +)</label><input id="fWhatsapp" class="'+inputCls+'" value="'+esc(c.whatsapp)+'" placeholder="Ej. 523141234567"></div><div class="grid grid-cols-1 sm:grid-cols-3 gap-2"><div><label class="'+labelCls+'">Facebook (URL)</label><input id="fFb" class="'+inputCls+'" value="'+esc(c.social.facebook||'')+'" placeholder="https://facebook.com/…"></div><div><label class="'+labelCls+'">Instagram (URL)</label><input id="fIg" class="'+inputCls+'" value="'+esc(c.social.instagram||'')+'" placeholder="https://instagram.com/…"></div><div><label class="'+labelCls+'">Sitio web (URL)</label><input id="fWeb" class="'+inputCls+'" value="'+esc(c.social.website||'')+'" placeholder="https://…"></div></div><div><label class="'+labelCls+'">Origen (dirección)</label><input id="fOrigin" class="'+inputCls+'" value="'+esc(c.origin.address)+'"></div><div class="grid grid-cols-2 gap-2"><div><label class="'+labelCls+'">Latitud</label><input id="fLat" type="number" step="0.000001" class="'+inputCls+'" value="'+c.origin.lat+'"></div><div><label class="'+labelCls+'">Longitud</label><input id="fLng" type="number" step="0.000001" class="'+inputCls+'" value="'+c.origin.lng+'"></div></div><div id="adminOriginMap" class="rounded-xl border border-slate-200 dark:border-slate-700" style="height:260px;z-index:1"></div><p class="text-xs text-slate-500 dark:text-slate-400">Toca el mapa para fijar el origen. Guarda para aplicar.</p><button id="saveNegocio" class="rounded-xl bg-slate-900 dark:bg-white px-4 py-2.5 text-sm font-bold text-white dark:text-slate-900" type="button">Guardar negocio</button></div>';
   if(tab==='tarifas')return '<h3 class="font-bold text-slate-900 dark:text-white mb-3">Tarifas <span class="text-xs font-normal text-slate-500">· Total = base + km×tarifaKm + min×tarifaMin + cuota − descuento (+ combustible si está activo). Sin margen.</span></h3><div class="grid grid-cols-2 sm:grid-cols-3 gap-2"><div><label class="'+labelCls+'">Tarifa base ($)</label><input id="fBase" type="number" step="0.01" class="'+inputCls+'" value="'+p.base+'"></div><div><label class="'+labelCls+'">Tarifa por km ($)</label><input id="fPerKm" type="number" step="0.01" class="'+inputCls+'" value="'+p.perKm+'"></div><div><label class="'+labelCls+'">Tarifa por minuto ($)</label><input id="fPerMin" type="number" step="0.01" class="'+inputCls+'" value="'+p.perMin+'"></div><div><label class="'+labelCls+'">Cuota de servicio y seguro ($)</label><input id="fFee" type="number" step="0.01" class="'+inputCls+'" value="'+p.serviceFee+'"></div><div><label class="'+labelCls+'">Descuento de bienvenida ($)</label><input id="fDiscount" type="number" step="0.01" class="'+inputCls+'" value="'+p.discount+'"></div><div><label class="'+labelCls+'">Redondeo ($ · 0 = sin redondeo)</label><input id="fRounding" type="number" step="1" class="'+inputCls+'" value="'+p.rounding+'"></div></div><div class="mt-3 space-y-2"><label class="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200"><input type="checkbox" id="fDiscountActive" class="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-800" '+(p.discountActive?'checked':'')+'> Aplicar descuento de bienvenida</label><label class="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200"><input type="checkbox" id="fRoundTrip" class="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-800" '+(p.roundTrip?'checked':'')+'> Ida y vuelta por defecto</label><label class="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200"><input type="checkbox" id="fIncludeFuel" class="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-800" '+(p.includeFuel?'checked':'')+'> Incluir combustible en el total (informativo)</label></div><h3 class="font-bold text-slate-900 dark:text-white mt-4 mb-2">Combustible ($/litro)</h3><div class="grid grid-cols-3 gap-2">'+['Magna','Premium','Diésel'].map(f=>'<div><label class="'+labelCls+'">'+f+'</label><input data-fuel="'+f+'" type="number" step="0.01" class="'+inputCls+'" value="'+p.fuelPrice[f]+'"></div>').join('')+'</div><h3 class="font-bold text-slate-900 dark:text-white mt-4 mb-2">Rendimiento (km/l)</h3><div class="grid grid-cols-3 gap-2">'+['moto','auto','camioneta'].map(v=>'<div><label class="'+labelCls+'">'+v+'</label><input data-eff="'+v+'" type="number" step="0.1" class="'+inputCls+'" value="'+p.efficiency[v]+'"></div>').join('')+'</div><div class="mt-4"><button id="saveTarifas" class="rounded-xl bg-slate-900 dark:bg-white px-4 py-2.5 text-sm font-bold text-white dark:text-slate-900" type="button">Guardar tarifas</button></div>';
-  if(tab==='mapas')return '<h3 class="font-bold text-slate-900 dark:text-white mb-3">Mapas y claves</h3><div class="rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 p-3 text-xs text-slate-700 dark:text-slate-200 mb-3">Las claves se guardan en Supabase (catalog_settings, id=1, data.cotizador) y como respaldo en este navegador. <b>Nunca quedan en el archivo.</b></div><p class="text-xs text-slate-500 dark:text-slate-400 mb-3">Si tus claves están como secretos CARTO_APIKEY / TOMTOM_APIKEY en Supabase, despliega la función cotizador-keys incluida y se leerán solas al iniciar sesión como admin; si no, pégalas aquí una vez y se guardan en catalog_settings.</p><div class="space-y-2.5"><div><label class="'+labelCls+'">Clave TomTom (Search + Routing)</label><input id="fTomtom" type="password" class="'+inputCls+'" value="'+esc(c.cotizador.tomtomKey||'')+'" placeholder="Pega tu clave TomTom"><div class="mt-1.5"><button id="testTomtom" class="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200" type="button">Probar TomTom</button></div><p id="tomtomStatus" class="text-xs text-slate-500 dark:text-slate-400"></p></div><div><label class="'+labelCls+'">Clave CARTO (opcional, solo si tu cuenta la requiere)</label><input id="fCarto" type="password" class="'+inputCls+'" value="'+esc(c.cotizador.cartoKey||'')+'" placeholder="Clave pública CARTO"></div><div><label class="'+labelCls+'">Estilo de mapa CARTO (modo claro)</label><select id="fCartoStyle" class="'+inputCls+'"><option value="voyager" '+(c.cotizador.cartoStyle==='voyager'?'selected':'')+'>Voyager</option><option value="light_all" '+(c.cotizador.cartoStyle==='light_all'?'selected':'')+'>Claro (light_all)</option><option value="dark_all" '+(c.cotizador.cartoStyle==='dark_all'?'selected':'')+'>Oscuro (dark_all)</option></select><p class="text-xs text-slate-500 dark:text-slate-400 mt-1">En modo oscuro el mapa cambia automáticamente a dark_all.</p></div><button id="testCarto" class="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200" type="button">Probar CARTO</button><p id="cartoStatus" class="text-xs text-slate-500 dark:text-slate-400"></p><div><button id="saveMapas" class="rounded-xl bg-slate-900 dark:bg-white px-4 py-2.5 text-sm font-bold text-white dark:text-slate-900" type="button">Guardar claves y estilo</button></div></div>';
+  if(tab==='mapas')return '<h3 class="font-bold text-slate-900 dark:text-white mb-3">Mapas y claves</h3><div class="rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 p-3 text-xs text-slate-700 dark:text-slate-200 mb-3">Las claves se guardan en Supabase (catalog_settings, id=1, data.cotizador) y como respaldo en este navegador. <b>Nunca quedan en el archivo.</b></div><p class="text-xs text-slate-500 dark:text-slate-400 mb-3">Desde septiembre de 2026 CARTO exige clave para sus mapas raster: sin clave el mapa sale con la marca "API KEY REQUIRED". Por eso el mapa público es OpenStreetMap por defecto. La clave CARTO se pide gratis en carto.com/basemaps/apikey; restríngela por dominio en el panel de CARTO. La clave CARTO para que la vean los visitantes debe estar guardada aquí (config), porque la Edge Function solo se la entrega a los admins.</p><div class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 p-3 mb-3"><h4 class="text-xs font-bold text-slate-900 dark:text-white mb-1">Estado de claves</h4><p class="text-xs text-slate-700 dark:text-slate-200">TomTom: <b>'+(c.cotizador.tomtomKey?'Sí':'No')+'</b> · CARTO: <b>'+(cartoKey()?'Sí':'No')+'</b> · Origen: <b>'+esc(keyOrigin())+'</b></p><div class="mt-2"><button id="testKeys" class="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200" type="button">Probar claves</button></div><p id="keyTestStatus" class="text-xs text-slate-500 dark:text-slate-400 mt-1"></p></div><div class="space-y-2.5"><div><label class="'+labelCls+'">Proveedor del mapa</label><select id="fMapProvider" class="'+inputCls+'"><option value="osm" '+(c.mapProvider!=='carto'?'selected':'')+'>OpenStreetMap (sin clave, recomendado)</option><option value="carto" '+(c.mapProvider==='carto'?'selected':'')+'>CARTO (requiere clave)</option></select><p id="cartoWarn" class="text-xs font-bold text-amber-700 dark:text-amber-400 mt-1">'+((c.mapProvider==='carto'&&!cartoKey())?'Falta la clave CARTO: pégala aquí o el mapa seguirá en OpenStreetMap.':'')+'</p></div><div><label class="'+labelCls+'">Clave TomTom (Search + Routing)</label><input id="fTomtom" type="password" class="'+inputCls+'" value="'+esc(c.cotizador.tomtomKey||'')+'" placeholder="Pega tu clave TomTom"><div class="mt-1.5"><button id="testTomtom" class="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200" type="button">Probar TomTom</button></div><p id="tomtomStatus" class="text-xs text-slate-500 dark:text-slate-400"></p></div><div><label class="'+labelCls+'">Clave CARTO (para que los visitantes vean CARTO)</label><input id="fCarto" type="password" class="'+inputCls+'" value="'+esc(c.cotizador.cartoKey||'')+'" placeholder="Clave pública CARTO"></div><div><label class="'+labelCls+'">Estilo de mapa CARTO (modo claro)</label><select id="fCartoStyle" class="'+inputCls+'"><option value="voyager" '+(c.cotizador.cartoStyle==='voyager'?'selected':'')+'>Voyager</option><option value="light_all" '+(c.cotizador.cartoStyle==='light_all'?'selected':'')+'>Claro (light_all)</option><option value="dark_all" '+(c.cotizador.cartoStyle==='dark_all'?'selected':'')+'>Oscuro (dark_all)</option></select><p class="text-xs text-slate-500 dark:text-slate-400 mt-1">En modo oscuro el mapa cambia automáticamente a dark_all.</p></div><button id="testCarto" class="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200" type="button">Probar CARTO</button><p id="cartoStatus" class="text-xs text-slate-500 dark:text-slate-400"></p><div><button id="saveMapas" class="rounded-xl bg-slate-900 dark:bg-white px-4 py-2.5 text-sm font-bold text-white dark:text-slate-900" type="button">Guardar claves y estilo</button></div></div>';
   if(tab==='conexion'){const conn=siteConnection();return '<h3 class="font-bold text-slate-900 dark:text-white mb-3">Conexión Supabase</h3><div class="rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 p-3 text-xs text-slate-700 dark:text-slate-200 mb-3">La URL y la anon key se guardan <b>solo</b> en localStorage (<code>cotizador.siteConnection</code>). La anon key es pública por diseño de Supabase. <b>Jamás pegues una service_role.</b></div><div class="space-y-2.5"><div><label class="'+labelCls+'">SUPABASE_URL</label><input id="fSbUrl" class="'+inputCls+'" value="'+esc(conn.SUPABASE_URL)+'" placeholder="https://tu-proyecto.supabase.co"></div><div><label class="'+labelCls+'">SUPABASE_ANON_KEY</label><input id="fSbKey" type="password" class="'+inputCls+'" value="'+esc(conn.SUPABASE_ANON_KEY)+'" placeholder="Clave pública (anon)"></div><div class="flex flex-wrap gap-2"><button id="saveConn" class="rounded-xl bg-slate-900 dark:bg-white px-4 py-2.5 text-sm font-bold text-white dark:text-slate-900" type="button">Conectar / Probar conexión</button><button id="disconnectConn" class="rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm font-bold text-slate-700 dark:text-slate-200" type="button">Desconectar</button></div><p id="connStatus" class="text-xs text-slate-500 dark:text-slate-400"></p></div>';}
   if(tab==='seguridad')return '<h3 class="font-bold text-slate-900 dark:text-white mb-3">Seguridad</h3>'+(isConnected()?'<div class="space-y-2.5"><div><label class="'+labelCls+'">Nueva contraseña (Supabase Auth)</label><input id="fNewPass" type="password" class="'+inputCls+'" placeholder="Mínimo 6 caracteres"></div><button id="changePass" class="rounded-xl bg-slate-900 dark:bg-white px-4 py-2.5 text-sm font-bold text-white dark:text-slate-900" type="button">Cambiar contraseña</button></div>':'<p class="text-sm text-slate-500 dark:text-slate-400">Sin Supabase, la seguridad es el PIN local.</p>')+'<h3 class="font-bold text-slate-900 dark:text-white mt-5 mb-2">PIN local (modo sin Supabase)</h3><div class="space-y-2.5"><div><label class="'+labelCls+'">Nuevo PIN local</label><input id="fNewPin" type="password" inputmode="numeric" class="'+inputCls+'" placeholder="Nuevo PIN"></div><button id="changePin" class="rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm font-bold text-slate-700 dark:text-slate-200" type="button">Cambiar PIN local</button><p class="text-xs text-slate-500 dark:text-slate-400">Al conectar Supabase, el PIN queda desactivado y manda el inicio de sesión con correo y contraseña.</p></div>';
   if(tab==='historial')return '<h3 class="font-bold text-slate-900 dark:text-white mb-3">Historial de cotizaciones</h3>'+historyHtml();
@@ -1164,7 +1283,7 @@ function bindAdminTab(tab){
     };
     try{
       const m=L.map('adminOriginMap').setView([config.origin.lat,config.origin.lng],14);
-      L.tileLayer(cartoUrl(),{maxZoom:19,attribution:'© OpenStreetMap © CARTO'}).addTo(m);
+      L.tileLayer(tileUrl(),{maxZoom:19,attribution:tileProviderName()==='CARTO'?'© OpenStreetMap © CARTO':'© OpenStreetMap contributors'}).addTo(m);
       const mk=L.marker([config.origin.lat,config.origin.lng],{draggable:true}).addTo(m);
       const setPt=(lat,lng)=>{$('fLat').value=lat.toFixed(6);$('fLng').value=lng.toFixed(6);mk.setLatLng([lat,lng]);};
       m.on('click',e=>setPt(e.latlng.lat,e.latlng.lng)); mk.on('dragend',()=>{const p=mk.getLatLng();setPt(p.lat,p.lng);});
@@ -1183,12 +1302,38 @@ function bindAdminTab(tab){
     };
   }
   if(tab==='mapas'){
-    $('saveMapas').onclick=async()=>{edgeKeysActive=false;storedKeys={tomtomKey:'',cartoKey:''};config.cotizador.tomtomKey=$('fTomtom').value.trim();config.cotizador.cartoKey=$('fCarto').value.trim();config.cotizador.cartoStyle=$('fCartoStyle').value;config.map.apiKey=config.cotizador.cartoKey;refreshTiles();await saveConfig();};
+    $('saveMapas').onclick=async()=>{
+      edgeKeysActive=false;storedKeys={tomtomKey:'',cartoKey:''};
+      config.mapProvider=$('fMapProvider').value||'osm';
+      config.cotizador.tomtomKey=$('fTomtom').value.trim();config.cotizador.cartoKey=$('fCarto').value.trim();config.cotizador.cartoStyle=$('fCartoStyle').value;config.map.apiKey=config.cotizador.cartoKey;
+      tileFallbackOsm=false; tileErrorCount=0; refreshTiles();
+      await saveConfig();
+      if(config.mapProvider==='carto'&&!cartoKey())toast('Falta la clave CARTO: el mapa seguirá en OpenStreetMap.','error');
+      renderAdminTab('mapas');
+    };
     $('testTomtom').onclick=async()=>{
-      const key=$('fTomtom').value.trim(); if(!key){$('tomtomStatus').textContent='Pega primero tu clave TomTom.';return;}
+      const key=$('fTomtom').value.trim()||config.cotizador.tomtomKey||''; if(!key){$('tomtomStatus').textContent='Pega primero tu clave TomTom.';return;}
       try{const r=await fetch('https://api.tomtom.com/search/2/search/Manzanillo.json?key='+encodeURIComponent(key)+'&countrySet=MX&limit=1');$('tomtomStatus').textContent=r.ok?'TomTom OK: la clave responde.':'TomTom respondió con error HTTP '+r.status+'. Revisa la clave.';}catch(e){$('tomtomStatus').textContent='No se pudo contactar a TomTom. Revisa tu conexión.';}
     };
-    $('testCarto').onclick=()=>{refreshTiles();$('cartoStatus').textContent='Mapa recargado con el estilo y la clave actuales. Verifica el mapa principal.';};
+    $('testCarto').onclick=()=>{tileFallbackOsm=false; refreshTiles();$('cartoStatus').textContent='Mapa recargado con el proveedor y la clave actuales. Verifica el mapa principal.';};
+    $('testKeys').onclick=async()=>{
+      const out=$('keyTestStatus'); if(!out)return;
+      if(supa&&adminSession){
+        out.textContent='Probando la función cotizador-keys…';
+        try{
+          const {data,error}=await supa.functions.invoke('cotizador-keys');
+          if(error){out.textContent='Función no desplegada (o error al invocarla). Se usan las claves guardadas en config.';toast('Función cotizador-keys no desplegada.','error');return;}
+          const tk=(data&&data.tomtomKey||'').trim(), ck=(data&&data.cartoKey||'').trim();
+          if(!tk&&!ck){out.textContent='Secretos vacíos en Supabase: la función respondió pero CARTO_APIKEY y TOMTOM_APIKEY están vacíos.';toast('Secretos vacíos en Supabase.','error');return;}
+          out.textContent='Claves recibidas (TomTom: '+(tk?'sí':'no')+', CARTO: '+(ck?'sí':'no')+'). Se usan solo en memoria en esta sesión.';
+          toast('Claves recibidas desde la función.','ok');
+        }catch(e){out.textContent='Función no desplegada o sin respuesta. Se usan las claves guardadas en config.';toast('Función cotizador-keys no disponible.','error');}
+        return;
+      }
+      out.textContent='Sin sesión de admin en Supabase: solo se prueban las claves guardadas en config. TomTom: '+((config.cotizador.tomtomKey||'').trim()?'sí':'no')+', CARTO: '+(cartoKey()?'sí':'no')+'.';
+      toast('Sin sesión admin: se probaron solo las claves guardadas.','');
+    };
+    const fp=$('fMapProvider'); if(fp)fp.onchange=()=>{const w=$('cartoWarn'); if(w)w.textContent=(fp.value==='carto'&&!cartoKey())?'Falta la clave CARTO: pégala aquí o el mapa seguirá en OpenStreetMap.':'';};
   }
   if(tab==='conexion'){
     $('saveConn').onclick=async()=>{
@@ -1215,6 +1360,8 @@ function bindAdminTab(tab){
     const ex=$('exportHist'); if(ex)ex.onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(loadHistory(),null,2)],{type:'application/json'}));a.download='cotizaciones.json';a.click();};
     document.querySelectorAll('[data-view]').forEach(b=>{b.onclick=()=>{const q=loadHistory()[Number(b.dataset.view)];if(!q)return;currentQuote=q;routeKm=q.km;routeMin=q.minutes;routeSource=q.routeSource||'—';$('adminModal').classList.remove('open');$('ticketModal').classList.add('open');renderTicket();};});
     document.querySelectorAll('[data-dl]').forEach(b=>{b.onclick=async()=>{const q=loadHistory()[Number(b.dataset.dl)];if(!q)return;currentQuote=q;routeKm=q.km;routeMin=q.minutes;await captureMapImage();await downloadJpeg();};});
+    document.querySelectorAll('[data-del]').forEach(b=>{b.onclick=()=>{const h=loadHistory();const i=Number(b.dataset.del);if(isNaN(i)||i<0||i>=h.length)return;h.splice(i,1);saveHistory(h);renderAdminTab('historial');toast('Cotización eliminada.','ok');};});
+    const ch=$('clearHist'); if(ch)ch.onclick=()=>{if(!loadHistory().length)return;if(!confirm('¿Borrar todo el historial de cotizaciones de este navegador? Esta acción no se puede deshacer.'))return;saveHistory([]);renderAdminTab('historial');toast('Historial borrado.','ok');};
   }
 }
 
@@ -1290,6 +1437,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   });
   $('aiInterpret').onclick=aiInterpret;
   $('useLinkBtn').onclick=applyMapLink;
+  const mlt=$('mapLinkToggle'); if(mlt)mlt.onclick=()=>{const body=$('mapLinkBody'); if(!body)return; const hidden=body.classList.toggle('hidden'); mlt.setAttribute('aria-expanded',String(!hidden)); const ch=$('mapLinkChevron'); if(ch)ch.style.transform=hidden?'':'rotate(180deg)';};
   $('mapLinkInput').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();applyMapLink();}});
   // Paradas
   $('addStopBtn').onclick=()=>{
