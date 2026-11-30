@@ -56,6 +56,7 @@ v2.8 (2026-11-30): ticket compacto sin blanco (canvas y PDF de altura dinámica)
 v2.9 (2026-11-30): búsqueda predictiva (primera pasada en paralelo + segunda en segundo plano, caché por prefijo, renglón "Usar: calle #N" con las coordenadas de la calle), ticket sin número exterior obligatorio, iconos SVG en el ticket (HTML, canvas JPEG y PDF), botón de ladas en Admin > Negocio con el mismo selector del pasajero.
 v3.0 (2026-11-30): botón "Editar diseño del ticket" solo en Admin > Ticket (fuera del modal público); origen y destino vacíos al cargar, sin punto de partida prellenado, botón "Restablecer" limpia ambos; tráfico de TomTom solo en el cálculo de la llegada, sin capa ni menciones visibles; hasta 3 rutas a elegir con tarjetas y selección en el mapa (TomTom maxAlternatives=3, OSRM alternatives=true).
 v3.1 (2026-11-30): sin parpadeo al recargar (área de autenticación oculta hasta resolver la sesión + caché optimista de sesión y PIN local persistente; nombre y tema aplicados por scripts inline en <head> y tras el encabezado, antes del primer pintado); módulo Personalización (Admin > Personalización: modo claro/oscuro/sistema, 6 temas, colores y tipografía, variables CSS y contraste por luminancia); módulo Permisos (Admin > Permisos: creador = admin más antiguo, roles Administrador/Editor, RPCs security definer en supabase-admin.sql; en local la lista vive en config.adminUsers). Tarifas sin cambios: total del ejemplo $35.00.
+v3.2 (2026-11-30): enlaces cortos de Google Maps (maps.app.goo.gl) SÍ se resuelven con la cadena Jina Reader -> AllOrigins raw -> fetch directo (el fetch directo solo fallaba porque maps.app.goo.gl no envía CORS); caso de Anahi https://maps.app.goo.gl/EhxY5cB57zTgXUQ68 -> 19.080817, -104.285551. applyMapLink con guarda contra doble pulsación (un solo toast) y pista fija #mapLinkHint con botón para abrir el enlace si todo falla.
 -->
 <head>
 <meta charset="UTF-8">
@@ -265,6 +266,7 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 <button id="useLinkBtn" class="rounded-lg bg-slate-900 dark:bg-white px-4 py-2 text-sm font-bold text-white dark:text-slate-900 hover:bg-slate-800 transition" type="button">Usar enlace</button>
 </div>
 <p class="mt-1.5 text-[11px] leading-snug text-slate-500 dark:text-slate-400">Pídele al pasajero que te comparta su ubicación por WhatsApp (Google Maps &gt; Compartir &gt; Copiar enlace, o Apple Maps &gt; Compartir) y pégala aquí. También acepta coordenadas como <span class="font-mono">19.1024, -104.3411</span>.</p>
+<div id="mapLinkHint" class="hidden mt-2 rounded-xl border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/40 p-3 text-xs text-red-800 dark:text-red-200">No se pudo resolver el enlace corto. Ábrelo en Google Maps y copia la dirección larga, o pega las coordenadas (ej. <span class="font-mono">19.080817, -104.285551</span>). <button id="mapLinkOpenBtn" class="mt-2 rounded-lg border border-red-300 dark:border-red-700 px-3 py-1.5 text-xs font-bold text-red-800 dark:text-red-200" type="button">Abrir el enlace en Google Maps</button></div>
 </div>
 </div>
 
@@ -452,7 +454,7 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 </aside>
 </div>
 </main>
-<footer class="pb-8 text-center text-xs text-slate-500 dark:text-slate-400"><span id="siteFooterName"></span> · Cotizador de Viajes v3.1 · Los precios se confirman en Admin.</footer>
+<footer class="pb-8 text-center text-xs text-slate-500 dark:text-slate-400"><span id="siteFooterName"></span> · Cotizador de Viajes v3.2 · Los precios se confirman en Admin.</footer>
 <script>
 /* v3.1: pinta el nombre guardado en el pie sin esperar a los scripts grandes. */
 (function(){try{var c=JSON.parse(localStorage.getItem('cotizador.config.v2')||'null');var f=document.getElementById('siteFooterName');if(f&&c&&c.businessName)f.textContent=c.businessName;}catch(e){}})();
@@ -992,23 +994,103 @@ function parseMapUrl(input){
   return {error:'No se reconocieron coordenadas ni dirección en el enlace. Ejemplos válidos: https://www.google.com/maps/place/.../@19.1024,-104.3411,17z · https://maps.apple.com/?ll=19.1024,-104.3411 · 19.1024, -104.3411'};
 }
 window.parseMapUrl=parseMapUrl;
+/* ============ Resolver enlaces cortos (v3.2) ============ */
+/* Por qué hacía falta: el fetch directo a maps.app.goo.gl siempre falla
+   porque ese dominio no envía cabeceras CORS, así que el navegador
+   bloquea la petición antes de ver la redirección. La cadena es:
+   1) Jina Reader (https://r.jina.ai/<url>, CORS abierto, sin clave),
+      que devuelve la URL final ("Final URL: ...") y el texto de la
+      página; 2) AllOrigins raw; 3) el fetch directo de siempre, por
+   si el navegador lo permite en algún caso. NO inventa coordenadas:
+   sin lat/lng en ninguna respuesta, devuelve error. */
+let linkResolving=false;
+function _coordsFromText(text){
+  const t=String(text||'');
+  let m=t.match(/@(-?\d{1,3}\.\d+),\s*\+?(-?\d{1,3}\.\d+)/);
+  if(m) return {type:'coords', lat:+m[1], lng:+m[2], source:'google'};
+  m=t.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
+  if(m) return {type:'coords', lat:+m[1], lng:+m[2], source:'google'};
+  /* "19.080817, -104.285551" (también con el "+-" que Google pone en la
+     URL final: "19.080817,+-104.285551"). Con validación de rango. */
+  m=t.match(/(-?\d{1,3}\.\d{4,})\s*,\s*\+?(-?\d{1,3}\.\d{4,})/);
+  if(m){const lat=+m[1], lng=+m[2];
+    if(isFinite(lat)&&isFinite(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180)
+      return {type:'coords', lat, lng, source:'google'};}
+  return null;
+}
+function _finalUrlFromText(text){
+  const m=String(text||'').match(/Final URL:\s*(\S+)/i);
+  return m?m[1].trim():null;
+}
+async function _fetchText(url, ms){
+  const ctl=new AbortController();
+  const to=setTimeout(()=>ctl.abort(), ms);
+  try{
+    const r=await fetch(url, {signal:ctl.signal});
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    return await r.text();
+  } finally { clearTimeout(to); }
+}
+/* Global y testeable: window.resolveShortLink(url) ->
+   {type:'coords',lat,lng,source} | {type:'address',address,source} | {error}. */
+async function resolveShortLink(raw){
+  const clean=String(raw||'').trim();
+  const normFinal=u=>String(u||'').replace(/,\+-/g, ',-').replace(/,\+/g, ','); /* ",+-104" -> ",-104": el primer reemplazo CONSERVA el signo menos; ",+104" -> ",104". */
+  /* 1) Jina Reader (principal): CORS abierto, sin clave. */
+  try{
+    const txt=await _fetchText('https://r.jina.ai/'+clean, 12000);
+    const fu=_finalUrlFromText(txt);
+    if(fu){const r=parseMapUrl(normFinal(fu)); if(!r.error&&!r.short) return r;}
+    const c=_coordsFromText(txt);
+    if(c) return c;
+  }catch(e){}
+  /* 2) AllOrigins raw (respaldo): del HTML saca la canónica/og:url
+     o las coordenadas con los mismos patrones. */
+  try{
+    const html=await _fetchText('https://api.allorigins.win/raw?url='+encodeURIComponent(clean), 10000);
+    const m=html.match(/<link[^>]*rel=["']canonical["'][^>]*href=["']([^"']+)["']/i)
+      ||html.match(/<meta[^>]*property=["']og:url["'][^>]*content=["']([^"']+)["']/i)
+      ||html.match(/<meta[^>]*content=["']([^"']+)["'][^>]*property=["']og:url["']/i);
+    if(m&&m[1]){const r=parseMapUrl(normFinal(m[1])); if(!r.error&&!r.short) return r;}
+    const c=_coordsFromText(html);
+    if(c) return c;
+  }catch(e){}
+  /* 3) Fetch directo (último recurso, por si el navegador lo permite). */
+  try{
+    const r=await fetch(clean, {redirect:'follow'});
+    const finalUrl=r.url||clean;
+    if(finalUrl&&finalUrl!==clean){
+      const p=parseMapUrl(normFinal(finalUrl));
+      if(!p.error&&!p.short) return p;
+    }
+  }catch(e){}
+  return {error:'No se pudo resolver el enlace corto. Ábrelo en Google Maps y copia la dirección larga, o pega las coordenadas (ej. 19.080817, -104.285551).'};
+}
+window.resolveShortLink=resolveShortLink;
+function showMapLinkHint(raw){
+  const hint=$('mapLinkHint'); if(!hint)return;
+  hint.classList.remove('hidden');
+  const b=$('mapLinkOpenBtn'); if(b)b.onclick=()=>window.open(raw,'_blank');
+}
+function clearMapLinkHint(){const hint=$('mapLinkHint'); if(hint)hint.classList.add('hidden');}
 async function applyMapLink(){
+  /* v3.2: guarda contra doble pulsación (botón + Enter mientras el
+     primero sigue pendiente): una sola resolución y un solo toast. */
+  if(linkResolving)return;
   const raw=$('mapLinkInput').value.trim();
   const target=$('mapLinkTarget').value; /* 'dest' | 'origin' */
   if(!raw){toast('Pega primero el enlace o las coordenadas.','error');return;}
   let res=parseMapUrl(raw);
   if(res.short){
-    toast('Enlace corto detectado. Intentando resolverlo…','');
-    try{
-      const r=await fetch(raw,{redirect:'follow'});
-      const finalUrl=r.url||raw;
-      if(finalUrl&&finalUrl!==raw){res=parseMapUrl(finalUrl);}
-      else res={error:'No se pudo resolver el enlace corto en este navegador (CORS). Abre el enlace en tu navegador y copia la dirección larga, o pega las coordenadas.'};
-    }catch(e){
-      res={error:'No se pudo resolver el enlace corto (el navegador bloquea la redirección). Abre el enlace en tu navegador y copia la dirección larga, o pega las coordenadas.'};
-    }
+    linkResolving=true;
+    const btn=$('useLinkBtn'); if(btn)btn.disabled=true;
+    clearMapLinkHint();
+    toast('Resolviendo enlace corto…','');
+    try{res=await resolveShortLink(raw);}
+    finally{linkResolving=false; if(btn)btn.disabled=false;}
   }
-  if(res.error){toast(res.error,'error');return;}
+  if(res.error){showMapLinkHint(raw); toast(res.error,'error'); return;}
+  clearMapLinkHint();
   const label=target==='origin'?'Origen':'Destino';
   if(res.type==='coords'){
     if(target==='origin'){setOrigin(res.lat,res.lng,null); await reverseGeocode(res.lat,res.lng,'origin');}
