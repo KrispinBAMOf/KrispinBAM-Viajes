@@ -52,8 +52,9 @@ corregido (límites y proyección unificados, etiqueta abajo, pines dibujados al
 vista pública; sin atribución visible en el mapa; botones de capas y pantalla completa; icono del sitio (favicon + marca)
 en Admin > Negocio.
 v2.5 (2026-11-30): favicon por defecto (auto del encabezado en SVG data URI, el mismo que la marca; applySiteIcon actualiza ese link y lo restaura al quitar el icono personalizado); botón Centro de Ayuda y su modal eliminados; nombre y teléfono ya no son obligatorios para generar el ticket.
-v2.8 (2026-11-30): ticket compacto sin blanco (canvas y PDF de altura dinámica) y sin QR; tráfico en vivo activado por defecto con clave TomTom y leyenda en el panel de capas, sin mensaje de tráfico en el badge; búsqueda por domicilio con número en varias variantes fusionando TomTom/Nominatim/Photon y parseAddress solo acepta números que empiezan por dígito; botón Panel como icono.
+v2.8 (2026-11-30): ticket compacto sin blanco (canvas y PDF de altura dinámica) y sin QR; capa de tráfico activada por defecto con clave TomTom y leyenda en el panel de capas, sin mensaje de tráfico en el badge; búsqueda por domicilio con número en varias variantes fusionando TomTom/Nominatim/Photon y parseAddress solo acepta números que empiezan por dígito; botón Panel como icono.
 v2.9 (2026-11-30): búsqueda predictiva (primera pasada en paralelo + segunda en segundo plano, caché por prefijo, renglón "Usar: calle #N" con las coordenadas de la calle), ticket sin número exterior obligatorio, iconos SVG en el ticket (HTML, canvas JPEG y PDF), botón de ladas en Admin > Negocio con el mismo selector del pasajero.
+v3.0 (2026-11-30): botón "Editar diseño del ticket" solo en Admin > Ticket (fuera del modal público); origen y destino vacíos al cargar, sin punto de partida prellenado, botón "Restablecer" limpia ambos; tráfico de TomTom solo en el cálculo de la llegada, sin capa ni menciones visibles; hasta 3 rutas a elegir con tarjetas y selección en el mapa (TomTom maxAlternatives=3, OSRM alternatives=true).
 -->
 <head>
 <meta charset="UTF-8">
@@ -209,7 +210,7 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 <!-- Origen -->
 <div class="relative">
 <div class="relative flex items-center"><div class="pointer-events-none absolute left-3 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-600"><span class="h-2 w-2 rounded-full bg-slate-800 dark:bg-slate-200"></span></div>
-<input id="originInput" class="block w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 py-3 pl-12 pr-12 text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-slate-800 dark:focus:border-slate-300 focus:ring-1 focus:ring-slate-800 transition" placeholder="Punto de partida (Ej. Marina Las Hadas, Manzanillo)" type="text" value="Marina Las Hadas, Fracc. Península, Manzanillo" autocomplete="off">
+<input id="originInput" class="block w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 py-3 pl-12 pr-12 text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-slate-800 dark:focus:border-slate-300 focus:ring-1 focus:ring-slate-800 transition" placeholder="Punto de partida (Ej. Marina Las Hadas, Manzanillo)" type="text" autocomplete="off">
 <button id="gpsOriginBtn" aria-label="Usar mi ubicación como origen" class="absolute right-1.5 flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:border-slate-300 hover:bg-slate-100 active:scale-95 transition-all shadow-sm" title="Usar mi ubicación actual como punto de partida" type="button"><svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="3"></circle><line x1="12" x2="12" y1="2" y2="6"></line><line x1="12" x2="12" y1="18" y2="22"></line><line x1="2" x2="6" y1="12" y2="12"></line><line x1="18" x2="22" y1="12" y2="12"></line></svg></button>
 </div>
 <div class="results-list" id="originResults" role="listbox"></div>
@@ -217,7 +218,7 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 <!-- Destino -->
 <div class="relative">
 <div class="relative flex items-center"><div class="pointer-events-none absolute left-3 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-sm"><span class="h-2 w-2 rounded-full bg-white dark:bg-slate-900"></span></div>
-<input id="destInput" class="block w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 py-3 pl-12 pr-24 text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-slate-800 dark:focus:border-slate-300 focus:ring-1 focus:ring-slate-800 transition" placeholder="Ingresa tu destino final" type="text" value="Av. Elías Zamora #125, Salagua, Manzanillo" autocomplete="off">
+<input id="destInput" class="block w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 py-3 pl-12 pr-24 text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-slate-800 dark:focus:border-slate-300 focus:ring-1 focus:ring-slate-800 transition" placeholder="Ingresa tu destino final" type="text" autocomplete="off">
 <div class="absolute right-1.5 flex items-center gap-1">
 <button id="gpsDestBtn" aria-label="Usar mi ubicación como destino" class="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:border-slate-300 hover:bg-slate-100 active:scale-95 transition-all shadow-sm" title="Usar mi ubicación actual como destino" type="button"><svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="3"></circle><line x1="12" x2="12" y1="2" y2="6"></line><line x1="12" x2="12" y1="18" y2="22"></line><line x1="2" x2="6" y1="12" y2="12"></line><line x1="18" x2="22" y1="12" y2="12"></line></svg></button>
 <button id="searchDestBtn" aria-label="Buscar destino" class="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-slate-800 active:scale-95 transition-all shadow-sm" type="button"><svg class="h-4 w-4 stroke-[2.2]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" x2="16.65" y1="21" y2="16.65"></line></svg></button>
@@ -250,7 +251,7 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 <textarea id="aiInput" rows="2" class="block w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-slate-800 focus:ring-1 focus:ring-slate-800" placeholder="Ej. Av. México #123, colonia Centro, Manzanillo, frente a la farmacia"></textarea>
 <div class="mt-2 flex flex-wrap gap-2">
 <button id="aiInterpret" class="rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-bold text-slate-800 dark:text-slate-200 hover:bg-slate-200 transition" type="button">Interpretar destino</button>
-<button id="clearBtn" class="rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition" type="button">Limpiar destino</button>
+<button id="clearBtn" class="rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition" type="button">Restablecer</button>
 </div>
 <div id="aiBox" class="ai-box mt-2 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-3 text-sm text-slate-800 dark:text-slate-200" aria-live="polite"></div>
 </div>
@@ -298,12 +299,6 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 <button data-base="carto" type="button" id="layersCartoOpt" class="layer-opt flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40">CARTO (Voyager)<svg class="layer-check h-3.5 w-3.5 text-slate-900 dark:text-white" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"></path></svg></button>
 <p id="layersCartoNote" class="hidden px-2 pb-1 text-[11px] text-slate-500 dark:text-slate-400">CARTO requiere una clave guardada en Admin &gt; Mapas y claves.</p>
 <div class="border-t border-slate-100 dark:border-slate-800 px-2 py-2">
-<div class="text-xs font-bold text-slate-900 dark:text-white mb-1.5">Capas superpuestas (conviven con la base)</div>
-<label class="flex items-center gap-2 px-1 py-1 text-xs font-semibold text-slate-700 dark:text-slate-200"><input id="trafficChk" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-800"> Tráfico en vivo (TomTom)</label>
-<label class="flex items-center gap-2 px-1 py-1 text-xs font-semibold text-slate-700 dark:text-slate-200"><input id="incidentsChk" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-800"> Incidentes (TomTom)</label>
-<p id="trafficNote" class="hidden px-1 pb-1 text-[11px] text-slate-500 dark:text-slate-400">Tráfico e incidentes requieren clave TomTom en Admin &gt; Mapas y claves.</p><div class="px-1 pb-1 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400"><span class="font-bold text-slate-700 dark:text-slate-200">Tráfico:</span> <span class="inline-block h-2 w-2 rounded-full bg-emerald-500 align-middle"></span> fluido <span class="inline-block h-2 w-2 rounded-full bg-amber-400 align-middle"></span> lento <span class="inline-block h-2 w-2 rounded-full bg-red-500 align-middle"></span> congestionado <span class="inline-block h-2 w-2 rounded-full bg-slate-400 align-middle"></span> sin datos</div>
-</div>
-<div class="border-t border-slate-100 dark:border-slate-800 px-2 py-2">
 <div class="text-xs font-bold text-slate-900 dark:text-white mb-1.5">Opciones de tránsito</div>
 <div class="px-1 pb-1.5"><label for="routeTypeSel" class="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">Tipo de ruta</label><select id="routeTypeSel" class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-2 py-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100"><option value="fastest">Más rápida</option><option value="shortest">Más corta</option></select></div>
 <label class="flex items-center gap-2 px-1 py-1 text-xs font-semibold text-slate-700 dark:text-slate-200"><input id="avoidTollsChk" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-800"> Evitar peajes</label>
@@ -323,6 +318,15 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 </div>
 </div>
 <div class="absolute bottom-2 right-2 z-10 hidden rounded bg-white/80 dark:bg-slate-900/80 px-2 py-0.5 text-[10px] text-slate-500 dark:text-slate-400 backdrop-blur"><span class="font-medium text-slate-700 dark:text-slate-300">Leaflet</span> | © OpenStreetMap · <span id="mapSource">OpenStreetMap</span></div>
+</div>
+
+<!-- Elige tu ruta (hasta 3) -->
+<div class="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-soft-card">
+<div class="mb-3">
+<h2 class="text-base font-bold text-slate-900 dark:text-white">Elige tu ruta (hasta 3)</h2>
+<p class="text-xs text-slate-500 dark:text-slate-400">Toca una ruta para seleccionarla en el mapa. El total de la ruta seleccionada es el que se cobra y el que va al ticket.</p>
+</div>
+<div id="routeOptionsList" class="space-y-2"><p class="text-xs text-slate-500 dark:text-slate-400">Calcula una ruta para ver las opciones.</p></div>
 </div>
 
 <!-- Detalles del trayecto -->
@@ -425,7 +429,7 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 </aside>
 </div>
 </main>
-<footer class="pb-8 text-center text-xs text-slate-500 dark:text-slate-400">Movilidad Ejecutiva · Cotizador de Viajes v2.9 · Los precios se confirman en Admin.</footer>
+<footer class="pb-8 text-center text-xs text-slate-500 dark:text-slate-400">Movilidad Ejecutiva · Cotizador de Viajes v3.0 · Los precios se confirman en Admin.</footer>
 
 <!-- ============ MODAL TICKET ============ -->
 <div class="modal-back" id="ticketModal"><div class="w-full max-w-2xl rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-5 shadow-floating">
@@ -435,7 +439,6 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 <button id="pdfBtn" class="rounded-xl bg-slate-900 dark:bg-white px-4 py-2.5 text-sm font-bold text-white dark:text-slate-900 disabled:opacity-40" type="button" disabled>Descargar PDF</button>
 <button id="jpegBtn" class="rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-4 py-2.5 text-sm font-bold text-slate-800 dark:text-slate-200 disabled:opacity-40" type="button" disabled>Descargar JPEG</button>
 <button id="waBtn" class="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-40" type="button" disabled>Enviar por WhatsApp</button>
-<button id="editTicketDesignBtn" class="rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-4 py-2.5 text-sm font-bold text-slate-800 dark:text-slate-200" type="button">Editar diseño del ticket</button>
 </div>
 <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">WhatsApp abre el chat con el resumen y el folio. El archivo PDF/JPEG se adjunta manualmente desde tu teléfono o computadora, porque WhatsApp Web no permite adjuntar archivos directamente desde el navegador.</p>
 </div></div>
@@ -785,9 +788,9 @@ async function applyMapLink(){
 
 /* ============ Estado de la cotización ============ */
 const MZ={lat:19.0522,lng:-104.3158};
-let originPoint={lat:config.origin.lat,lng:config.origin.lng,address:config.origin.address};
-let destPoint=null, stops=[], routeGeo=null, routeKm=0, routeMin=0, routeSource='—', currentQuote=null;
-let map=null, originMarker=null, destMarker=null, routeLayer=null, routeDashLayer=null, tileLayer=null, stopMarkers=[];
+let originPoint=null; /* v3.0: sin punto de partida prellenado; config.origin solo centra el mapa */
+let destPoint=null, stops=[], routeGeo=null, routeKm=0, routeMin=0, routeSource='—', currentQuote=null, routeAlternatives=[], selectedRouteIdx=0;
+let map=null, originMarker=null, destMarker=null, routeLayer=null, routeDashLayer=null, tileLayer=null, stopMarkers=[], routeAltLayers=[];
 let adjustMode=null; /* null | 'origin' | 'dest' */
 function nextFolio(){const d=new Date(),seq=Number(localStorage.getItem('cotizador.folioSeq')||'0')+1;localStorage.setItem('cotizador.folioSeq',String(seq));return 'COT-'+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'-'+String(seq).padStart(4,'0');}
 function quoteText(q){
@@ -843,10 +846,6 @@ function syncLayersPanel(){
   });
   const co=$('layersCartoOpt'); if(co)co.disabled=!cartoOk;
   const note=$('layersCartoNote'); if(note)note.classList.toggle('hidden',cartoOk);
-  const tomOk=!!(config.cotizador.tomtomKey||'').trim();
-  const tc=$('trafficChk'); if(tc){tc.checked=trafficEffective(); tc.disabled=!tomOk;}
-  const ic=$('incidentsChk'); if(ic){ic.checked=!!(config.overlays&&config.overlays.incidents); ic.disabled=!tomOk;}
-  const tn=$('trafficNote'); if(tn)tn.classList.toggle('hidden',tomOk);
   const rt=$('routeTypeSel'); if(rt)rt.value=(config.transit&&config.transit.routeType)||'fastest';
   const at=$('avoidTollsChk'); if(at)at.checked=!!(config.transit&&config.transit.avoidTolls);
   const am=$('avoidMotorwaysChk'); if(am)am.checked=!!(config.transit&&config.transit.avoidMotorways);
@@ -874,12 +873,10 @@ function markerA(){return L.divIcon({className:'',html:'<div class="marker-a">A<
 function markerB(){return L.divIcon({className:'marker-b-wrap',html:'<div class="marker-b">B</div>',iconSize:[30,30],iconAnchor:[15,15]});}
 function initMap(){
   if(map||!window.L)return;
-  map=L.map('quoteMap',{zoomControl:false,attributionControl:false}).setView([originPoint.lat,originPoint.lng],14);
+  /* v3.0: el mapa se centra en Manzanillo (config.origin) solo como centro;
+     ya no hay punto de partida prellenado ni marcador A al cargar. */
+  map=L.map('quoteMap',{zoomControl:false,attributionControl:false}).setView([config.origin.lat,config.origin.lng],14);
   setTiles();
-  originMarker=L.marker([originPoint.lat,originPoint.lng],{draggable:true,icon:markerA(),title:'Origen'}).addTo(map);
-  originMarker.bindPopup('Origen: '+esc(originPoint.address));
-  originMarker.bindTooltip('Recogida',{permanent:true,direction:'top',offset:[0,-16],className:'font-bold'});
-  originMarker.on('dragend',()=>{const p=originMarker.getLatLng();originPoint.lat=p.lat;originPoint.lng=p.lng;reverseGeocode(p.lat,p.lng,'origin');if(destPoint)computeRoute();});
   map.on('click',e=>{
     if(adjustMode==='origin'){setOrigin(e.latlng.lat,e.latlng.lng,null);reverseGeocode(e.latlng.lat,e.latlng.lng,'origin');adjustMode=null;toast('Origen ajustado en el mapa.','ok');if(destPoint)computeRoute();}
     else {setDestination(e.latlng.lat,e.latlng.lng,null);reverseGeocode(e.latlng.lat,e.latlng.lng,'dest');computeRoute();}
@@ -889,9 +886,17 @@ function initMap(){
 function refreshTiles(){if(!map)return;setTiles();}
 function setOrigin(lat,lng,address){
   originPoint={lat,lng,address:address||('Punto en mapa · '+lat.toFixed(5)+', '+lng.toFixed(5))};
-  if(originMarker)originMarker.setLatLng([lat,lng]);
+  if(map&&window.L){
+    if(!originMarker){
+      originMarker=L.marker([lat,lng],{draggable:true,icon:markerA(),title:'Origen'}).addTo(map);
+      originMarker.bindTooltip('Recogida',{permanent:true,direction:'top',offset:[0,-16],className:'font-bold'});
+      originMarker.on('dragend',()=>{const p=originMarker.getLatLng();if(!originPoint)return;originPoint.lat=p.lat;originPoint.lng=p.lng;reverseGeocode(p.lat,p.lng,'origin');if(destPoint)computeRoute();});
+    } else originMarker.setLatLng([lat,lng]);
+    originMarker.bindPopup('Origen: '+esc(originPoint.address));
+    map.setView([lat,lng],15);
+  }
   $('originInput').value=originPoint.address;
-  if(map)map.setView([lat,lng],15);
+  renderItinerary();
 }
 function setDestination(lat,lng,address){
   destPoint={lat,lng,address:address||('Punto en mapa · '+lat.toFixed(5)+', '+lng.toFixed(5))};
@@ -911,7 +916,7 @@ async function reverseGeocode(lat,lng,target){
     const r=await fetch('https://nominatim.openstreetmap.org/reverse?format=json&lat='+lat+'&lon='+lng+'&addressdetails=1',{headers:{Accept:'application/json'}});
     const d=await r.json(); if(!d||!d.display_name)return;
     if(target==='dest'&&destPoint){destPoint.address=d.display_name;$('destInput').value=d.display_name;const p=parseAddress(d.display_name);if(p.number)$('destNumber').value=p.number;renderItinerary();}
-    if(target==='origin'){originPoint.address=d.display_name;$('originInput').value=d.display_name;renderItinerary();}
+    if(target==='origin'&&originPoint){originPoint.address=d.display_name;$('originInput').value=d.display_name;renderItinerary();}
   }catch(e){}
 }
 
@@ -1161,7 +1166,7 @@ function renderItinerary(){
     +'<div class="min-w-0"><h3 class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">'+esc(title)+'</h3><p class="text-sm font-semibold text-slate-900 dark:text-white truncate">'+esc(sub)+'</p></div></div>'
     +'<div class="flex shrink-0 items-center gap-2">'+(tag?'<span class="rounded bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-medium text-slate-600 dark:text-slate-300">'+esc(tag)+'</span>':'')+(adjust||'')+'</div></div>';
   const adjBtn=(mode)=>'<button data-adjust="'+mode+'" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-sm hover:border-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition" type="button"><span>Ajustar en el mapa</span></button>';
-  let html=row('A','Punto de recogida',originPoint.address,'Salida','',adjBtn('origin'));
+  let html=row('A','Punto de recogida',originPoint?originPoint.address:'Aún sin origen — elige un punto de partida','Salida','',adjBtn('origin'));
   stops.forEach((s,i)=>{html+=row(String(i+1),'Parada '+(i+1),s.address||'Sin fijar','Intermedia','');});
   if(destPoint) html+=row('B','Destino final',destPoint.address,'Paso final','border-2 border-slate-900 dark:border-white bg-white dark:bg-slate-900',adjBtn('dest'));
   else html+=row('B','Destino final','Aún sin destino — toca el mapa o usa el buscador.','Paso final','');
@@ -1176,43 +1181,84 @@ function renderItinerary(){
 /* ============ Ruta: TomTom -> OSRM -> haversine×1.3 ============ */
 function waypoints(){return [originPoint].concat(stops.filter(s=>s.lat!=null)).concat(destPoint?[destPoint]:[]);}
 async function computeRoute(){
-  if(!destPoint)return;
+  if(!originPoint||!destPoint)return;
   const pts=waypoints();
   $('mapSource').textContent=tileProviderName()+' · calculando ruta…';
   const a=originPoint,b=destPoint;
+  routeAlternatives=[]; selectedRouteIdx=0;
   try{
     if(config.cotizador.tomtomKey){
       const wp=pts.map(p=>p.lat+','+p.lng).join(':');
       const tr=config.transit||{routeType:'fastest',avoidTolls:false,avoidMotorways:false};
       const avoid=[]; if(tr.avoidTolls)avoid.push('tollRoads'); if(tr.avoidMotorways)avoid.push('motorways');
-      const url='https://api.tomtom.com/routing/1/calculateRoute/'+wp+'/json?key='+encodeURIComponent(config.cotizador.tomtomKey)+'&routeType='+(tr.routeType||'fastest')+'&traffic=true'+(avoid.length?'&avoid='+avoid.join(','):'');
-      const r=await fetch(url); if(r.ok){const d=await r.json(); const rt=d.routes&&d.routes[0];
-        if(rt){const coords=[]; (rt.legs||[]).forEach(l=>(l.points||[]).forEach(p=>coords.push([p.longitude,p.latitude])));
-          const tt=rt.summary.travelTimeInSeconds||0, nt=rt.summary.noTrafficTravelTimeInSeconds||tt;
-          trafficLive=true; trafficDelayMin=Math.max(0,Math.round((tt-nt)/60)); routeEta=new Date(Date.now()+tt*1000);
-          drawRoute({type:'LineString',coordinates:coords},rt.summary.lengthInMeters/1000,tt/60,'TomTom'); return;}}
+      const url='https://api.tomtom.com/routing/1/calculateRoute/'+wp+'/json?key='+encodeURIComponent(config.cotizador.tomtomKey)+'&routeType='+(tr.routeType||'fastest')+'&traffic=true&maxAlternatives=3'+(avoid.length?'&avoid='+avoid.join(','):'');
+      const r=await fetch(url); if(r.ok){const d=await r.json(); const routes=(d.routes||[]).slice(0,3);
+        if(routes.length){
+          routeAlternatives=routes.map(rt=>{const coords=[]; (rt.legs||[]).forEach(l=>(l.points||[]).forEach(p=>coords.push([p.longitude,p.latitude])));
+            const tt=rt.summary.travelTimeInSeconds||0, nt=rt.summary.noTrafficTravelTimeInSeconds||tt;
+            return {geo:{type:'LineString',coordinates:coords},km:rt.summary.lengthInMeters/1000,min:tt/60,source:'TomTom',eta:new Date(Date.now()+tt*1000),delayMin:Math.max(0,Math.round((tt-nt)/60))};});
+          /* v3.0: el tráfico sigue contando para la llegada (travelTimeInSeconds,
+             con tráfico) y se guarda en la cotización, pero no se muestra. */
+          trafficLive=true; trafficDelayMin=routeAlternatives[0].delayMin; routeEta=routeAlternatives[0].eta;
+          applySelectedRoute(); return;}}
       trafficLive=false; trafficDelayMin=0;
     }
   }catch(e){}
   try{
     const coordsStr=pts.map(p=>p.lng+','+p.lat).join(';');
-    const u='https://router.project-osrm.org/route/v1/driving/'+coordsStr+'?overview=full&geometries=geojson';
+    const u='https://router.project-osrm.org/route/v1/driving/'+coordsStr+'?overview=full&geometries=geojson&alternatives=true';
     const r=await fetch(u); if(!r.ok)throw new Error('OSRM');
     const d=await r.json(); if(!d.routes||!d.routes.length)throw new Error('OSRM');
-    trafficLive=false; trafficDelayMin=0; routeEta=new Date(Date.now()+d.routes[0].duration*1000);
-    drawRoute(d.routes[0].geometry,d.routes[0].distance/1000,d.routes[0].duration/60,'OSRM');
+    routeAlternatives=d.routes.slice(0,3).map(rt=>({geo:rt.geometry,km:rt.distance/1000,min:rt.duration/60,source:'OSRM',eta:new Date(Date.now()+rt.duration*1000),delayMin:0}));
+    trafficLive=false; trafficDelayMin=0; routeEta=routeAlternatives[0].eta;
+    applySelectedRoute();
   }catch(e){
     const km=haversine(a.lat,a.lng,b.lat,b.lng)*1.3;
-    trafficLive=false; trafficDelayMin=0; routeEta=new Date(Date.now()+(km/35*60)*60000);
-    drawRoute({type:'LineString',coordinates:[[a.lng,a.lat],[b.lng,b.lat]]},km,km/35*60,'Estimada (línea recta)');
+    routeAlternatives=[{geo:{type:'LineString',coordinates:[[a.lng,a.lat],[b.lng,b.lat]]},km,min:km/35*60,source:'Estimada (línea recta)',eta:new Date(Date.now()+(km/35*60)*60000),delayMin:0}];
+    trafficLive=false; trafficDelayMin=0; routeEta=routeAlternatives[0].eta;
+    applySelectedRoute();
     toast('No se pudo calcular la ruta por carretera; distancia estimada.','');
   }
+}
+/* ============ Rutas alternativas (v3.0, hasta 3 a elegir) ============ */
+function applySelectedRoute(){
+  const alt=routeAlternatives[selectedRouteIdx]||routeAlternatives[0];
+  if(!alt)return;
+  selectedRouteIdx=routeAlternatives.indexOf(alt);
+  routeEta=alt.eta; trafficDelayMin=alt.delayMin||0;
+  drawRoute(alt.geo,alt.km,alt.min,alt.source);
+  renderRouteOptions();
+}
+function selectRoute(i){
+  if(!routeAlternatives.length||i<0||i>=routeAlternatives.length)return;
+  selectedRouteIdx=i;
+  const alt=routeAlternatives[i];
+  routeEta=alt.eta; trafficDelayMin=alt.delayMin||0;
+  drawRoute(alt.geo,alt.km,alt.min,alt.source);
+  renderRouteOptions();
+}
+function renderRouteOptions(){
+  const list=$('routeOptionsList'); if(!list)return;
+  if(!routeAlternatives.length){list.innerHTML='<p class="text-xs text-slate-500 dark:text-slate-400">Calcula una ruta para ver las opciones.</p>';return;}
+  list.innerHTML=routeAlternatives.map((alt,i)=>{
+    const r=computePricing(alt.km,alt.min);
+    const sel=i===selectedRouteIdx;
+    const label='Ruta '+(i+1)+(i===0?' · la más rápida':'');
+    return '<button type="button" data-route="'+i+'" class="flex w-full items-center justify-between gap-2 rounded-xl border px-3.5 py-3 text-left transition '+(sel?'border-2 border-slate-900 dark:border-white bg-slate-50 dark:bg-slate-800':'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-slate-400')+'">'
+      +'<span class="min-w-0"><span class="block text-sm font-bold text-slate-900 dark:text-white">'+esc(label)+'</span>'
+      +'<span class="block text-xs text-slate-500 dark:text-slate-400">'+alt.km.toFixed(1)+' km · '+Math.round(alt.min)+' min · llega '+fmtTime(alt.eta)+' · '+esc(alt.source)+'</span></span>'
+      +'<span class="shrink-0 font-mono text-base font-black text-slate-900 dark:text-white">'+money(r.total)+'</span></button>';
+  }).join('');
+  list.querySelectorAll('[data-route]').forEach(b=>{b.onclick=()=>selectRoute(Number(b.dataset.route));});
 }
 function drawRoute(geo,km,min,source){
   routeGeo=geo; routeKm=km; routeMin=min; routeSource=source;
   if(map){
     if(routeLayer)map.removeLayer(routeLayer);
     if(routeDashLayer)map.removeLayer(routeDashLayer);
+    routeAltLayers.forEach(l=>{try{map.removeLayer(l);}catch(e){}}); routeAltLayers=[];
+    /* v3.0: las alternativas no seleccionadas se ven en gris claro y fino. */
+    routeAlternatives.forEach((alt,i)=>{if(i===selectedRouteIdx)return;routeAltLayers.push(L.geoJSON(alt.geo,{style:{color:'#94a3b8',weight:3,opacity:0.7}}).addTo(map));});
     routeLayer=L.geoJSON(geo,{style:{color:'#0f172a',weight:5,opacity:0.9}}).addTo(map);
     routeDashLayer=L.geoJSON(geo,{style:{color:'#f8fafc',weight:2,className:'route-dash'}}).addTo(map);
     try{map.fitBounds(routeLayer.getBounds(),{padding:[28,28]});}catch(e){}
@@ -1261,12 +1307,14 @@ function updateFare(){
   $('fareTotal').textContent=money(r.total);
   updateEtaUI();
   if(destPoint)$('evidenceGps').textContent='GPS: '+destPoint.lat.toFixed(4)+'° N, '+Math.abs(destPoint.lng).toFixed(4)+'° W';
-  else $('evidenceGps').textContent='GPS: '+originPoint.lat.toFixed(4)+'° N, '+Math.abs(originPoint.lng).toFixed(4)+'° W';
+  else if(originPoint) $('evidenceGps').textContent='GPS: '+originPoint.lat.toFixed(4)+'° N, '+Math.abs(originPoint.lng).toFixed(4)+'° W';
+  else $('evidenceGps').textContent='GPS: —';
   return r;
 }
 
 /* ============ Cálculo de la cotización ============ */
 function calculateQuote(){
+  if(!originPoint){toast('Primero elige un punto de partida en el mapa o en el buscador.','error');return null;}
   if(!destPoint){toast('Primero elige un destino en el mapa o en el buscador.','error');return null;}
   const parsed=parseAddress($('destInput').value);
   const num=($('destNumber').value||'').trim()||parsed.number;
@@ -1585,7 +1633,7 @@ function renderFrequent(){
   sel.innerHTML='<option value="">Rutas frecuentes…</option>'+list.map((r,i)=>'<option value="'+i+'">'+esc(r.origin+' → '+r.dest)+'</option>').join('');
 }
 function maybeSaveFrequent(){
-  if(!$('saveFrequent').checked||!destPoint)return;
+  if(!$('saveFrequent').checked||!destPoint||!originPoint)return;
   const list=loadFrequent();
   const entry={origin:originPoint.address,dest:destPoint.address};
   if(list.some(r=>r.origin===entry.origin&&r.dest===entry.dest))return;
@@ -1676,11 +1724,13 @@ async function ticketIconPng(name,color){
   }catch(e){return null;}
 }
 function fmtTime(d){return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');}
-function etaText(){if(!routeEta)return '';const min=Math.max(0,Math.round((routeEta.getTime()-Date.now())/60000));let s='Llegada '+fmtTime(routeEta)+' ('+min+' min)';if(trafficLive&&trafficDelayMin>0)s+=' · +'+trafficDelayMin+' min por tráfico';return s;}
-function updateEtaUI(){const fv=$('fareEtaVal');if(fv)fv.textContent=routeEta?fmtTime(routeEta):'—';const fn=$('fareEtaNote');if(fn)fn.textContent=routeEta?((trafficLive&&trafficDelayMin>0)?'+'+trafficDelayMin+' min por tráfico':'Llegada estimada'):'Calcula la ruta para ver tu llegada.';const _em=routeEta?Math.max(0,Math.round((routeEta.getTime()-Date.now())/60000)):0;const chip=$('etaChipText');if(chip)chip.textContent=routeEta?('Llega '+fmtTime(routeEta)+' · '+_em+' min'+(trafficLive&&trafficDelayMin>0?' · +'+trafficDelayMin+' min por tráfico':'')):'3 - 5 min';const mb=$('mapBadge');if(mb&&routeKm)mb.textContent=Math.round(routeMin||0)+' min (~'+(routeKm||0).toFixed(1)+' km)'+(routeEta?' · llega '+fmtTime(routeEta):'');}
-function updateMapSourceText(){const el=$('mapSource');if(!el)return;let s=tileProviderName()+' · '+(routeSource||'—');if(config.overlays&&config.overlays.traffic)s+=' · Tráfico';if(config.overlays&&config.overlays.incidents)s+=' · Incidentes';if(trafficLive)s+=' · Tráfico en vivo';el.textContent=s;}
+function etaText(){if(!routeEta)return '';const min=Math.max(0,Math.round((routeEta.getTime()-Date.now())/60000));return 'Llegada '+fmtTime(routeEta)+' ('+min+' min)';}
+function updateEtaUI(){const fv=$('fareEtaVal');if(fv)fv.textContent=routeEta?fmtTime(routeEta):'—';const fn=$('fareEtaNote');if(fn)fn.textContent=routeEta?'Llegada estimada':'Calcula la ruta para ver tu llegada.';const _em=routeEta?Math.max(0,Math.round((routeEta.getTime()-Date.now())/60000)):0;const chip=$('etaChipText');if(chip)chip.textContent=routeEta?('Llega '+fmtTime(routeEta)+' · '+_em+' min'):'3 - 5 min';const mb=$('mapBadge');if(mb&&routeKm)mb.textContent=Math.round(routeMin||0)+' min (~'+(routeKm||0).toFixed(1)+' km)'+(routeEta?' · llega '+fmtTime(routeEta):'');}
+function updateMapSourceText(){const el=$('mapSource');if(!el)return;el.textContent=tileProviderName()+' · '+(routeSource||'—');}
 function trafficEffective(){const ov=config.overlays||{};if(typeof ov.trafficSet==='boolean'&&ov.trafficSet)return !!ov.traffic;return !!(config.cotizador.tomtomKey||'').trim();}
-function syncOverlayLayers(){if(!map||!window.L)return;const key=(config.cotizador.tomtomKey||'').trim();if(trafficLayer){try{map.removeLayer(trafficLayer);}catch(e){}trafficLayer=null;}if(trafficEffective()&&key){trafficLayer=L.tileLayer('https://api.tomtom.com/traffic/map/4/tile/flow/relative/{z}/{x}/{y}.png?key='+encodeURIComponent(key),{maxZoom:19,opacity:0.9}).addTo(map);}if(incidentsLayer){try{map.removeLayer(incidentsLayer);}catch(e){}incidentsLayer=null;}if(config.overlays&&config.overlays.incidents&&key){incidentsLayer=L.tileLayer('https://api.tomtom.com/traffic/map/4/tile/incidents/s3/{z}/{x}/{y}.png?key='+encodeURIComponent(key),{maxZoom:19,opacity:0.9}).addTo(map);}}
+/* v3.0: sin capas de tráfico ni incidentes en el mapa; el tráfico de TomTom
+   solo se usa en el cálculo de la llegada (travelTimeInSeconds). */
+function syncOverlayLayers(){if(!map||!window.L)return;if(trafficLayer){try{map.removeLayer(trafficLayer);}catch(e){}trafficLayer=null;}if(incidentsLayer){try{map.removeLayer(incidentsLayer);}catch(e){}incidentsLayer=null;}}
 function usePreciseLocation(){if(!navigator.geolocation){toast('Tu navegador no permite GPS.','error');return;}navigator.geolocation.getCurrentPosition(p=>{const lat=p.coords.latitude,lng=p.coords.longitude,acc=Math.round(p.coords.accuracy||0);const info=$('preciseInfo');if(info)info.textContent='Ubicación precisa: '+lat.toFixed(5)+', '+lng.toFixed(5)+' · precisión ±'+acc+' m';if(map&&window.L){if(accuracyCircle){try{map.removeLayer(accuracyCircle);}catch(e){}}if(preciseMarker){try{map.removeLayer(preciseMarker);}catch(e){}}accuracyCircle=L.circle([lat,lng],{radius:Math.max(acc,10),color:'#0f172a',weight:2,fillOpacity:0.08}).addTo(map);preciseMarker=L.marker([lat,lng],{icon:markerA(),title:'Mi ubicación precisa'}).addTo(map);map.setView([lat,lng],16);}setOrigin(lat,lng,null);reverseGeocode(lat,lng,'origin');if(destPoint)computeRoute();toast('Ubicación precisa: ±'+acc+' m.','ok');},()=>toast('No se pudo obtener tu ubicación precisa.','error'),{enableHighAccuracy:true,timeout:10000,maximumAge:0});}
 const DIAL_CODES=[{c:'México',d:'+52'},{c:'Estados Unidos',d:'+1'},{c:'Canadá',d:'+1'},{c:'España',d:'+34'},{c:'Argentina',d:'+54'},{c:'Bolivia',d:'+591'},{c:'Brasil',d:'+55'},{c:'Chile',d:'+56'},{c:'Colombia',d:'+57'},{c:'Costa Rica',d:'+506'},{c:'Cuba',d:'+53'},{c:'Ecuador',d:'+593'},{c:'El Salvador',d:'+503'},{c:'Guatemala',d:'+502'},{c:'Honduras',d:'+504'},{c:'Nicaragua',d:'+505'},{c:'Panamá',d:'+507'},{c:'Paraguay',d:'+595'},{c:'Perú',d:'+51'},{c:'Puerto Rico',d:'+1'},{c:'República Dominicana',d:'+1'},{c:'Uruguay',d:'+598'},{c:'Venezuela',d:'+58'},{c:'Alemania',d:'+49'},{c:'Francia',d:'+33'},{c:'Italia',d:'+39'},{c:'Reino Unido',d:'+44'},{c:'Portugal',d:'+351'},{c:'Países Bajos',d:'+31'},{c:'Bélgica',d:'+32'},{c:'Suiza',d:'+41'},{c:'Austria',d:'+43'},{c:'Polonia',d:'+48'},{c:'Grecia',d:'+30'},{c:'Turquía',d:'+90'},{c:'Rusia',d:'+7'},{c:'Ucrania',d:'+380'},{c:'China',d:'+86'},{c:'Japón',d:'+81'},{c:'Corea del Sur',d:'+82'},{c:'India',d:'+91'},{c:'Australia',d:'+61'},{c:'Nueva Zelanda',d:'+64'},{c:'Sudáfrica',d:'+27'},{c:'Egipto',d:'+20'},{c:'Marruecos',d:'+212'},{c:'Emiratos Árabes Unidos',d:'+971'},{c:'Arabia Saudita',d:'+966'},{c:'Israel',d:'+972'}];
 function validPhoneFor(dial,digits){if(dial==='+52'||dial==='+1')return /^\d{10}$/.test(digits);return /^\d{6,15}$/.test(digits);}
@@ -1841,9 +1891,8 @@ function bindAdminTab(tab){
       config.social={facebook:$('fFb').value.trim(),instagram:$('fIg').value.trim(),website:$('fWeb').value.trim()};
       config.origin.address=$('fOrigin').value.trim()||config.origin.address;
       config.origin.lat=Number($('fLat').value)||config.origin.lat; config.origin.lng=Number($('fLng').value)||config.origin.lng;
-      originPoint={lat:config.origin.lat,lng:config.origin.lng,address:config.origin.address};
-      if(originMarker)originMarker.setLatLng([originPoint.lat,originPoint.lng]);
-      $('originInput').value=originPoint.address;
+      /* v3.0: el origen del negocio se guarda en config.origin, pero ya no
+         se auto-asigna como punto de partida (el formulario arranca vacío). */
       const _iconUrl=$('fIconUrl')?$('fIconUrl').value.trim():'';
       if(pendingIconUrl!==null)config.businessIcon=pendingIconUrl;
       else if(_iconUrl)config.businessIcon=_iconUrl;
@@ -2072,17 +2121,21 @@ document.addEventListener('DOMContentLoaded',async()=>{
   };
   // Limpiar
   $('clearBtn').onclick=()=>{
-    destPoint=null; stops=[]; routeKm=0; routeMin=0; routeGeo=null; currentQuote=null; routeEta=null; trafficLive=false; trafficDelayMin=0; updateEtaUI();
-    if(destMarker){map.removeLayer(destMarker);destMarker=null;}
-    if(routeLayer){map.removeLayer(routeLayer);routeLayer=null;}
-    if(routeDashLayer){map.removeLayer(routeDashLayer);routeDashLayer=null;}
-    placeStopMarkers(); renderStops(); renderItinerary(); updateFare();
-    $('destInput').value=''; $('destNumber').value=''; $('destRefs').value='';
+    /* v3.0 "Restablecer": limpia origen Y destino (antes solo el destino). */
+    originPoint=null; destPoint=null; stops=[]; routeKm=0; routeMin=0; routeGeo=null; routeAlternatives=[]; selectedRouteIdx=0; currentQuote=null; routeEta=null; trafficLive=false; trafficDelayMin=0; routeSource='—'; updateEtaUI();
+    if(map&&originMarker){map.removeLayer(originMarker);originMarker=null;}
+    if(map&&destMarker){map.removeLayer(destMarker);destMarker=null;}
+    if(map&&routeLayer){map.removeLayer(routeLayer);routeLayer=null;}
+    if(map&&routeDashLayer){map.removeLayer(routeDashLayer);routeDashLayer=null;}
+    if(map){routeAltLayers.forEach(l=>{try{map.removeLayer(l);}catch(e){}});routeAltLayers=[];}
+    placeStopMarkers(); renderStops(); renderItinerary(); renderRouteOptions(); updateFare();
+    $('originInput').value=''; $('destInput').value=''; $('destNumber').value=''; $('destRefs').value='';
     $('ticketPreview').innerHTML='<p class="text-sm text-slate-500 dark:text-slate-400">Calcula una cotización para generar tu ticket.</p>';
     $('pdfBtn').disabled=true; $('jpegBtn').disabled=true; $('waBtn').disabled=true;
   };
   // Ticket
   $('ticketBtn').onclick=async()=>{
+    if(!originPoint){toast('Primero elige un punto de partida en el mapa o en el buscador.','error');return;}
     if(!destPoint){toast('Elige un destino primero (buscador, enlace o mapa).','error');return;}
     if(!routeKm)await computeRoute();
     const q=calculateQuote(); if(!q)return;
@@ -2091,6 +2144,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   };
   $('previewBtn').onclick=async()=>{
     if(!currentQuote){
+      if(!originPoint){toast('Primero elige un punto de partida para ver la vista previa.','error');return;}
       if(!destPoint){toast('Elige un destino primero para ver la vista previa.','error');return;}
       if(!routeKm)await computeRoute();
       const q=calculateQuote(); if(!q)return;
@@ -2107,7 +2161,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   $('destGpsBtn').onclick=()=>useGps('dest');
   $('zoomInBtn').onclick=()=>map&&map.zoomIn();
   $('zoomOutBtn').onclick=()=>map&&map.zoomOut();
-  $('recenterBtn').onclick=()=>{if(!map)return; if(navigator.geolocation)navigator.geolocation.getCurrentPosition(p=>map.setView([p.coords.latitude,p.coords.longitude],15),()=>map.setView([originPoint.lat,originPoint.lng],14)); else map.setView([originPoint.lat,originPoint.lng],14);};
+  $('recenterBtn').onclick=()=>{if(!map)return; if(navigator.geolocation)navigator.geolocation.getCurrentPosition(p=>map.setView([p.coords.latitude,p.coords.longitude],15),()=>map.setView([MZ.lat,MZ.lng],14)); else map.setView([MZ.lat,MZ.lng],14);};
   $('fitBtn').onclick=()=>{if(routeLayer&&map)map.fitBounds(routeLayer.getBounds(),{padding:[24,24]});};
   $('layersBtn').onclick=()=>{syncLayersPanel(); $('layersPanel').classList.toggle('hidden');};
   document.querySelectorAll('.layer-opt').forEach(b=>{b.onclick=()=>{if(b.disabled)return; sessionBase=b.dataset.base==='osm'?null:b.dataset.base; setTiles(); syncLayersPanel(); $('layersPanel').classList.add('hidden');};});
@@ -2116,13 +2170,11 @@ document.addEventListener('DOMContentLoaded',async()=>{
   // Rutas frecuentes
   $('frequentSelect').onchange=e=>{if(e.target.value!=='')applyFrequent(e.target.value);};
   // Recalcular al cambiar vehículo/ida y vuelta
-  $('vehicle').onchange=()=>{updateFare(); if(currentQuote)calculateQuote();};
-  $('roundTrip').onchange=()=>{updateFare(); if(currentQuote)calculateQuote();};
+  $('vehicle').onchange=()=>{updateFare(); renderRouteOptions(); if(currentQuote)calculateQuote();};
+  $('roundTrip').onchange=()=>{updateFare(); renderRouteOptions(); if(currentQuote)calculateQuote();};
   // v2.6: ladas, capas, tránsito, ubicación precisa y editor del ticket
   initDial();
-  const etd=$('editTicketDesignBtn'); if(etd)etd.onclick=()=>{$('ticketModal').classList.remove('open');openAdminTab('ticket');};
-  const tc2=$('trafficChk'); if(tc2)tc2.onchange=()=>{config.overlays.traffic=tc2.checked;config.overlays.trafficSet=true;saveLocal();syncOverlayLayers();updateMapSourceText();};
-  const ic2=$('incidentsChk'); if(ic2)ic2.onchange=()=>{config.overlays.incidents=ic2.checked;saveLocal();syncOverlayLayers();updateMapSourceText();};
+  // v3.0: el editor del ticket solo se abre desde Admin > Ticket (con sesión).
   const rts=$('routeTypeSel'); if(rts)rts.onchange=()=>{config.transit.routeType=rts.value;saveLocal();if(destPoint)computeRoute();};
   const at2=$('avoidTollsChk'); if(at2)at2.onchange=()=>{config.transit.avoidTolls=at2.checked;saveLocal();if(destPoint)computeRoute();};
   const am2=$('avoidMotorwaysChk'); if(am2)am2.onchange=()=>{config.transit.avoidMotorways=am2.checked;saveLocal();if(destPoint)computeRoute();};
@@ -2141,15 +2193,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   $('loginBtn').onclick=tryAdminLogin; $('pinBtn').onclick=tryAdminLogin;
   $('logoutBtn').onclick=logoutAdmin;
   $('adminTabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)renderAdminTab(b.dataset.tab);});
-  // Ruta del ejemplo precargada: resolver el destino inicial y calcular
-  setTimeout(async()=>{
-    if(!destPoint){
-      try{
-        const {list}=await geocodeList($('destInput').value);
-        if(list&&list.length){setDestination(list[0].lat,list[0].lng,list[0].label); await computeRoute();}
-      }catch(e){/* queda el ejemplo del diseño (0.5 km, 4 min, $35.00) */}
-    }
-  },1200);
+  // v3.0: sin ruta precargada; el formulario arranca vacío (origen y destino).
 });
 </script>
 </body>
