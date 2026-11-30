@@ -53,6 +53,7 @@ vista pública; sin atribución visible en el mapa; botones de capas y pantalla 
 en Admin > Negocio.
 v2.5 (2026-11-30): favicon por defecto (auto del encabezado en SVG data URI, el mismo que la marca; applySiteIcon actualiza ese link y lo restaura al quitar el icono personalizado); botón Centro de Ayuda y su modal eliminados; nombre y teléfono ya no son obligatorios para generar el ticket.
 v2.8 (2026-11-30): ticket compacto sin blanco (canvas y PDF de altura dinámica) y sin QR; tráfico en vivo activado por defecto con clave TomTom y leyenda en el panel de capas, sin mensaje de tráfico en el badge; búsqueda por domicilio con número en varias variantes fusionando TomTom/Nominatim/Photon y parseAddress solo acepta números que empiezan por dígito; botón Panel como icono.
+v2.9 (2026-11-30): búsqueda predictiva (primera pasada en paralelo + segunda en segundo plano, caché por prefijo, renglón "Usar: calle #N" con las coordenadas de la calle), ticket sin número exterior obligatorio, iconos SVG en el ticket (HTML, canvas JPEG y PDF), botón de ladas en Admin > Negocio con el mismo selector del pasajero.
 -->
 <head>
 <meta charset="UTF-8">
@@ -223,7 +224,7 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 </div>
 </div>
 <div class="results-list" id="destResults" role="listbox"></div>
-<p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400">Tip: escribe calle + número con # y colonia. Si falta el número, te lo pediré antes de cotizar.</p>
+<p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400">Tip: escribe calle + número con # y colonia. El número exterior es opcional: puedes generar el ticket sin él.</p>
 </div>
 </div>
 
@@ -256,7 +257,7 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 
 <!-- Número, referencias, vehículo -->
 <div class="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2">
-<div><label for="destNumber" class="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">Número exterior (#)</label><input id="destNumber" class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white" inputmode="numeric" placeholder="Ej. 125"></div>
+<div><label for="destNumber" class="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">Número exterior (#) (opcional)</label><input id="destNumber" class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white" inputmode="numeric" placeholder="Ej. 125"></div>
 <div class="col-span-2 sm:col-span-1"><label for="destRefs" class="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">Referencias</label><input id="destRefs" class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white" placeholder="Ej. frente a la farmacia"></div>
 <div><label for="vehicle" class="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">Vehículo</label><select id="vehicle" class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-2 py-2 text-sm text-slate-900 dark:text-white"><option value="moto">Moto</option><option value="auto" selected>Auto</option><option value="camioneta">Camioneta</option></select></div>
 
@@ -424,7 +425,7 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 </aside>
 </div>
 </main>
-<footer class="pb-8 text-center text-xs text-slate-500 dark:text-slate-400">Movilidad Ejecutiva · Cotizador de Viajes v2.8 · Los precios se confirman en Admin.</footer>
+<footer class="pb-8 text-center text-xs text-slate-500 dark:text-slate-400">Movilidad Ejecutiva · Cotizador de Viajes v2.9 · Los precios se confirman en Admin.</footer>
 
 <!-- ============ MODAL TICKET ============ -->
 <div class="modal-back" id="ticketModal"><div class="w-full max-w-2xl rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-5 shadow-floating">
@@ -665,6 +666,12 @@ function parseAddress(raw){
   let s=t;
   const numM=s.match(/(?:#|no\.?|n[oº°]?\.?|numero|número)\s*(\d+[A-Za-z]?(?:-[A-Za-z0-9]+)?)/i);
   if(numM){out.number=numM[1]; s=s.replace(numM[0],' ');}
+  if(!out.number){
+    const segs=s.split(',');
+    const w=(segs[0]||'').trim().split(/\s+/);
+    const lastT=w[w.length-1]||'';
+    if(w.length>=3&&/^\d+[A-Za-z]?(?:-[A-Za-z0-9]+)?$/.test(lastT)){out.number=lastT; w.pop(); segs[0]=w.join(' '); s=segs.join(',');}
+  }
   const zipM=s.match(/\b(\d{5})\b/); if(zipM){out.zip=zipM[1]; s=s.replace(zipM[0],' ');}
   const refM=s.match(/(frente a|entre|a un lado de|a lado de|cerca de|junto a|esquina con|frente al|frente del)\b(.+)$/i);
   if(refM){out.references=(refM[1]+refM[2]).trim(); s=s.slice(0,refM.index);}
@@ -693,7 +700,7 @@ function aiInterpret(){
     +'<b class="text-slate-500 font-semibold">Calle</b><span>'+esc(p.street||'—')+'</span><b class="text-slate-500 font-semibold">Número</b><span>'+esc(p.number?('#'+p.number):'—')+'</span>'
     +'<b class="text-slate-500 font-semibold">Colonia</b><span>'+esc(p.colony||'—')+'</span><b class="text-slate-500 font-semibold">Ciudad</b><span>'+esc(p.city)+'</span>'
     +'<b class="text-slate-500 font-semibold">Referencias</b><span>'+esc(p.references||'—')+'</span><b class="text-slate-500 font-semibold">Confianza</b><span>'+p.confidence+'%</span></div>'
-    +(p.missing.length?'<p class="text-xs">Falta: <b>'+esc(p.missing.join(', '))+'</b>. Agrégalo para ser más certero en el mapa.</p>':'<p class="text-xs">Dirección completa. Lista para buscar.</p>')
+    +(()=>{const miss=p.missing.filter(m=>m!=='número (#)');const numNote=p.number?'':'<p class="text-xs">Número exterior: opcional. El ticket se genera igual sin él.</p>';return (miss.length?'<p class="text-xs">Falta: <b>'+esc(miss.join(', '))+'</b>. Agrégalo para ser más certero en el mapa.</p>':'<p class="text-xs">Dirección completa. Lista para buscar.</p>')+numNote;})()
     +'<div class="mt-2"><button class="rounded-lg bg-slate-900 dark:bg-white px-3 py-1.5 text-xs font-bold text-white dark:text-slate-900" id="aiApply" type="button">Aplicar y buscar</button></div>';
   $('aiApply').onclick=()=>{
     const q=[p.street,p.number?('#'+p.number):'',p.colony?('Col. '+p.colony):'',p.city].filter(Boolean).join(', ');
@@ -914,7 +921,7 @@ async function searchTomTom(q){
   const key=config.cotizador.tomtomKey||'';
   if(!key)return null;
   const clean=String(q||'').replace(/#/g,' ').replace(/\s+/g,' ').trim();
-  const url='https://api.tomtom.com/search/2/search/'+encodeURIComponent(clean)+'.json?key='+encodeURIComponent(key)+'&countrySet=MX&idxSet=Addr&lat='+MZ.lat+'&lon='+MZ.lng+'&limit=10&language=es-MX';
+  const url='https://api.tomtom.com/search/2/search/'+encodeURIComponent(clean)+'.json?key='+encodeURIComponent(key)+'&countrySet=MX&idxSet=Addr&typeahead=true&lat='+MZ.lat+'&lon='+MZ.lng+'&limit=10&language=es-MX';
   const r=await fetch(url); if(!r.ok)throw new Error('TomTom');
   const d=await r.json();
   return (d.results||[]).map(x=>({label:(x.address.freeformAddress||'')+(x.address.municipalitySubdivision?', '+x.address.municipalitySubdivision:''),lat:x.position.lat,lng:x.position.lon,number:x.address.streetNumber||'',street:x.address.streetName||'',colony:x.address.municipalitySubdivision||'',score:x.score||0}));
@@ -966,6 +973,19 @@ function rankResults(list,q){
   });
 }
 async function geocodeList(q){
+  const fast=await geocodeFast(q);
+  const {p}=geocodeVariants(q);
+  const merged=fast.list.slice();
+  const seen=new Set(merged.map(r=>Number(r.lat).toFixed(5)+','+Number(r.lng).toFixed(5)));
+  if(merged.some(r=>resultIsExact(r,p)))return {list:finalizeGeo(merged,q),source:fast.source};
+  const second=await geocodeSecondPass(q,merged,seen);
+  return {list:finalizeGeo(merged,q),source:second.source||fast.source};
+}
+/* ============ Búsqueda predictiva (v2.9): primera pasada en paralelo,
+   segunda pasada en segundo plano solo si falta el número exacto, caché
+   por prefijo y renglón "Usar: calle #N" con las coordenadas de la calle. */
+const GEO_CACHE=new Map();
+function geocodeVariants(q){
   const raw=String(q||'').trim();
   const p=parseAddress(raw);
   const clean=raw.replace(/#/g,' ').replace(/\s+/g,' ').trim();
@@ -978,56 +998,132 @@ async function geocodeList(q){
   if(street&&p.colony)push(street+', '+p.colony+', Manzanillo');
   push(clean);
   if(p.zip&&street&&p.number)push(street+' '+p.number+', '+p.zip);
-  const merged=[]; const seen=new Set(); let source='Nominatim';
-  const add=(list,src)=>{for(const r of (list||[])){if(r==null||!isFinite(r.lat)||!isFinite(r.lng))continue;const k=Number(r.lat).toFixed(5)+','+Number(r.lng).toFixed(5); if(seen.has(k))continue; seen.add(k); merged.push(r); if(src)source=src;}};
-  const hasExact=()=>merged.some(r=>resultIsExact(r,p));
+  return {raw,p,clean,street,variants};
+}
+function mergeGeo(merged,seen,list){
+  for(const r of (list||[])){
+    if(r==null||!isFinite(r.lat)||!isFinite(r.lng))continue;
+    const k=Number(r.lat).toFixed(5)+','+Number(r.lng).toFixed(5);
+    if(seen.has(k))continue; seen.add(k); merged.push(r);
+  }
+}
+async function geocodeFast(q){
+  const {clean}=geocodeVariants(q);
+  const jobs=[];
+  if(config.cotizador.tomtomKey)jobs.push(searchTomTom(clean).then(l=>({list:l,src:'TomTom'})).catch(()=>({list:null,src:'TomTom'})));
+  jobs.push(searchNominatim(clean).then(l=>({list:l,src:'Nominatim'})).catch(()=>({list:null,src:'Nominatim'})));
+  const out=await Promise.allSettled(jobs);
+  const merged=[],seen=new Set();let source='Nominatim';
+  for(const o of out){
+    if(o.status!=='fulfilled'||!o.value||!o.value.list||!o.value.list.length)continue;
+    mergeGeo(merged,seen,o.value.list); source=o.value.src;
+  }
+  return {list:merged,source};
+}
+async function geocodeSecondPass(q,merged,seen){
+  const {p,street,variants,clean}=geocodeVariants(q);
+  const jobs=[];
   for(const v of variants){
-    if(hasExact())break;
-    if(config.cotizador.tomtomKey){try{const l=await searchTomTom(v); if(l&&l.length){add(l,'TomTom'); if(hasExact())break;}}catch(e){}}
-    try{const l=await searchNominatim(v); if(l&&l.length){add(l,'Nominatim'); if(hasExact())break;}}catch(e){}
+    if(config.cotizador.tomtomKey)jobs.push(searchTomTom(v).then(l=>({list:l,src:'TomTom'})).catch(()=>({list:null,src:'TomTom'})));
+    jobs.push(searchNominatim(v).then(l=>({list:l,src:'Nominatim'})).catch(()=>({list:null,src:'Nominatim'})));
   }
-  if(!merged.length){try{const l=await searchPhoton(clean); if(l&&l.length)add(l,'Photon');}catch(e){}}
-  if(!hasExact()&&p.number&&street){
-    try{const l=await searchNominatimStructured(street,p.number); if(l&&l.length)add(l,'Nominatim');}catch(e){}
-    if(!hasExact()&&config.cotizador.tomtomKey){try{const l=await searchTomTom(street+' '+p.number); if(l&&l.length)add(l,'TomTom');}catch(e){}}
+  if(p.number&&street){
+    jobs.push(searchNominatimStructured(street,p.number).then(l=>({list:l,src:'Nominatim'})).catch(()=>({list:null,src:'Nominatim'})));
+    if(config.cotizador.tomtomKey)jobs.push(searchTomTom(street+' '+p.number).then(l=>({list:l,src:'TomTom'})).catch(()=>({list:null,src:'TomTom'})));
   }
-  return {list:rankResults(merged,raw), source};
+  jobs.push(searchPhoton(clean).then(l=>({list:l,src:'Photon'})).catch(()=>({list:null,src:'Photon'})));
+  const out=await Promise.allSettled(jobs);
+  let source='';
+  for(const o of out){
+    if(o.status!=='fulfilled'||!o.value||!o.value.list||!o.value.list.length)continue;
+    mergeGeo(merged,seen,o.value.list); if(!source)source=o.value.src;
+  }
+  return {source};
+}
+function addSyntheticNumber(list,q){
+  const {p,street}=geocodeVariants(q);
+  if(!p.number||!street)return list;
+  if(list.some(r=>resultIsExact(r,p)))return list;
+  const toks=norm(street).split(/\s+/).filter(w=>w.length>3);
+  const best=list.find(r=>{const s=norm((r.street||'')+' '+(r.label||''));return toks.length?toks.every(t=>s.includes(t)):false;});
+  if(!best)return list;
+  const syn={label:(best.street||street)+' #'+p.number+', '+(best.colony||p.colony||'Manzanillo')+', Manzanillo, Colima, México',street:best.street||street,number:p.number,lat:best.lat,lng:best.lng,colony:best.colony||p.colony||'',synthetic:true,score:999};
+  return [syn].concat(list);
+}
+function finalizeGeo(list,q){
+  return addSyntheticNumber(rankResults(list,q),q);
+}
+async function runPredictiveSearch(q,box,onPick,kind){
+  q=(q||'').trim();
+  if(q.length<3){renderResultsInto(box,[],onPick);return;}
+  const seq=++searchSeq;
+  const key=norm(q);
+  const cached=GEO_CACHE.get(key);
+  if(cached){
+    if(seq!==searchSeq)return;
+    renderResultsInto(box,cached.list,onPick);
+    const _ms0=$('mapSource'); if(_ms0)_ms0.textContent=tileProviderName()+' · '+cached.source;
+    return;
+  }
+  let instant=[];
+  if(kind!=='stop'){
+    instant=loadFrequent().filter(r=>norm(r.origin+' '+r.dest).includes(key)).slice(0,3).map(r=>({frequent:true,address:(kind==='origin'?r.origin:r.dest),label:r.origin+' → '+r.dest,lat:null,lng:null,street:'',number:''}));
+  }
+  renderResultsInto(box,instant.concat([{searching:true}]),onPick);
+  const fast=await geocodeFast(q);
+  if(seq!==searchSeq)return;
+  const merged=fast.list.slice();
+  const seen=new Set(merged.map(r=>Number(r.lat).toFixed(5)+','+Number(r.lng).toFixed(5)));
+  const {p}=geocodeVariants(q);
+  let list=finalizeGeo(merged,q);
+  if(!list.length)renderResultsInto(box,[{searching:true}],onPick);
+  else renderResultsInto(box,list,onPick);
+  const _ms2=$('mapSource'); if(_ms2)_ms2.textContent=tileProviderName()+' · '+fast.source;
+  if(merged.some(r=>resultIsExact(r,p))){GEO_CACHE.set(key,{list:list,source:fast.source});return;}
+  const second=await geocodeSecondPass(q,merged,seen);
+  if(seq!==searchSeq)return;
+  list=finalizeGeo(merged,q);
+  renderResultsInto(box,list,onPick);
+  const _ms3=$('mapSource'); if(_ms3)_ms3.textContent=tileProviderName()+' · '+(second.source||fast.source);
+  GEO_CACHE.set(key,{list:list,source:second.source||fast.source});
+  if(!list.length){
+    box.innerHTML='<div class="result-item" style="cursor:default">Sin resultados para ese domicilio con número; prueba sin el número o con la colonia.</div>';
+    box.classList.add('open');
+  }
 }
 function renderResultsInto(box,list,onPick){
   lastResults=list; activeResult=-1;
   if(!list.length){box.classList.remove('open');box.innerHTML='';return;}
-  box.innerHTML=list.map((r,i)=>'<button type="button" class="result-item" data-i="'+i+'"><b>'+esc(r.street||r.label.split(',')[0])+(r.number?' #'+esc(r.number):'')+'</b><span>'+esc(r.label)+'</span></button>').join('');
+  box.innerHTML=list.map((r,i)=>{
+    if(r.searching)return '<div class="result-item" style="cursor:default"><b>Buscando…</b><span>Resultados en camino</span></div>';
+    if(r.synthetic)return '<button type="button" class="result-item" data-i="'+i+'"><b>Usar: '+esc(r.street||r.label.split(',')[0])+(r.number?' #'+esc(r.number):'')+'</b><span>Número agregado · '+esc(r.label)+'</span></button>';
+    if(r.frequent)return '<button type="button" class="result-item" data-i="'+i+'"><b>'+esc(r.address)+'</b><span>Ruta frecuente · toca para buscarla</span></button>';
+    return '<button type="button" class="result-item" data-i="'+i+'"><b>'+esc(r.street||r.label.split(',')[0])+(r.number?' #'+esc(r.number):'')+'</b><span>'+esc(r.label)+'</span></button>';
+  }).join('');
   box.classList.add('open');
-  box.querySelectorAll('.result-item').forEach(el=>{el.onclick=()=>onPick(lastResults[Number(el.dataset.i)]);});
+  box.querySelectorAll('.result-item[data-i]').forEach(el=>{el.onclick=()=>onPick(lastResults[Number(el.dataset.i)]);});
 }
 async function searchDestinations(q){
-  q=(q||'').trim(); if(q.length<3){renderResultsInto($('destResults'),[],()=>{});return;}
-  const seq=++searchSeq;
-  const {list,source}=await geocodeList(q);
-  if(seq!==searchSeq)return;
-  $('mapSource').textContent=tileProviderName()+' · '+source;
-  if(!list.length){toast('Sin resultados para ese domicilio con número; prueba sin el número o con la colonia.','error');const _box=$('destResults');_box.innerHTML='<div class="result-item" style="cursor:default">Sin resultados para ese domicilio con número; prueba sin el número o con la colonia.</div>';_box.classList.add('open');return;}
-  renderResultsInto($('destResults'),rankResults(list,q),r=>{
-    $('destResults').classList.remove('open');
+  const box=$('destResults');
+  await runPredictiveSearch(q,box,r=>{
+    if(r.frequent){$('destInput').value=r.address; searchDestinations(r.address); return;}
+    box.classList.remove('open');
     if(r.number)$('destNumber').value=r.number;
     setDestination(r.lat,r.lng,r.label); computeRoute();
-  });
+  },'dest');
 }
 async function searchOrigins(q){
-  q=(q||'').trim(); if(q.length<3){renderResultsInto($('originResults'),[],()=>{});return;}
-  const seq=++searchSeq;
-  const {list,source}=await geocodeList(q);
-  if(seq!==searchSeq)return;
-  $('mapSource').textContent=tileProviderName()+' · '+source;
-  if(!list.length){toast('Sin resultados para ese domicilio con número; prueba sin el número o con la colonia.','error');const _box=$('originResults');_box.innerHTML='<div class="result-item" style="cursor:default">Sin resultados para ese domicilio con número; prueba sin el número o con la colonia.</div>';_box.classList.add('open');return;}
-  renderResultsInto($('originResults'),rankResults(list,q),r=>{
-    $('originResults').classList.remove('open');
+  const box=$('originResults');
+  await runPredictiveSearch(q,box,r=>{
+    if(r.frequent){$('originInput').value=r.address; searchOrigins(r.address); return;}
+    box.classList.remove('open');
     setOrigin(r.lat,r.lng,r.label); if(destPoint)computeRoute();
-  });
+  },'origin');
 }
-const debouncedSearchDest=debounce(()=>searchDestinations($('destInput').value),350);
-const debouncedSearchOrigin=debounce(()=>searchOrigins($('originInput').value),350);
+const debouncedSearchDest=debounce(()=>searchDestinations($('destInput').value),180);
+const debouncedSearchOrigin=debounce(()=>searchOrigins($('originInput').value),180);
 
+/* ============ Paradas intermedias (hasta 2) ============ */
 /* ============ Paradas intermedias (hasta 2) ============ */
 function renderStops(){
   const wrap=$('stopsList');
@@ -1037,14 +1133,12 @@ function renderStops(){
     inp.addEventListener('input',debounce(async()=>{
       const q=inp.value.trim(); const box=$('stopResults'+idx); if(!box)return;
       if(q.length<3){box.classList.remove('open');return;}
-      const {list}=await geocodeList(q);
-      if(!list.length)toast('Sin resultados para ese domicilio con número; prueba sin el número o con la colonia.','error');
-      renderResultsInto(box,rankResults(list,q),r=>{
+      await runPredictiveSearch(q,box,r=>{
         box.classList.remove('open');
         stops[idx]={lat:r.lat,lng:r.lng,address:r.label};
         inp.value=r.label; placeStopMarkers(); computeRoute(); renderItinerary();
-      });
-    },350));
+      },'stop');
+    },180));
     inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();}});
   });
   wrap.querySelectorAll('[data-remove-stop]').forEach(b=>{b.onclick=()=>{stops.splice(Number(b.dataset.removeStop),1);placeStopMarkers();renderStops();renderItinerary();computeRoute();};});
@@ -1176,7 +1270,7 @@ function calculateQuote(){
   if(!destPoint){toast('Primero elige un destino en el mapa o en el buscador.','error');return null;}
   const parsed=parseAddress($('destInput').value);
   const num=($('destNumber').value||'').trim()||parsed.number;
-  if(!num){toast('Falta el número (#) del domicilio. Escríbelo para cotizar con precisión.','error');$('destNumber').focus();return null;}
+  // v2.9: el número exterior es opcional; sin número el ticket se genera igual (number='').
   const name=$('customerName').value.trim();
   const phone=($('customerPhone').value||'').replace(/\D/g,'');
   const dialCode=selectedDialCode||'+52';
@@ -1308,14 +1402,20 @@ async function captureMapImage(){
    para que la previa sea exactamente el mismo diseño. */
 function ticketHtml(q,tk){
   tk=tk||ticketCfg(); const font=ticketFontStack(tk.font);
-  const rowsAll=[['Tarifa base',money(q.breakdown.base)],['Distancia ('+q.km.toFixed(2)+' km × '+money(q.breakdown.perKm)+')',money(q.breakdown.kmCost)],['Tiempo de trayecto ('+Math.round(q.minutes)+' min × '+money(q.breakdown.perMin)+')',money(q.breakdown.minCost)],['Cuota de servicio y seguro',money(q.breakdown.serviceFee)]];
-  if(q.breakdown.fuelCost>0)rowsAll.push(['Combustible ('+q.breakdown.liters.toFixed(2)+' l)',money(q.breakdown.fuelCost)]);
-  if(q.breakdown.discount>0)rowsAll.push(['Descuento de bienvenida','-'+money(q.breakdown.discount)]);
-  rowsAll.push(['TOTAL',money(q.total)]);
-  const rows=tk.showBreakdown?rowsAll:[['TOTAL',money(q.total)]];
+  const rowsAll=[
+    {icon:'tag',label:'Tarifa base',value:money(q.breakdown.base)},
+    {icon:'route',label:'Distancia ('+q.km.toFixed(2)+' km × '+money(q.breakdown.perKm)+')',value:money(q.breakdown.kmCost)},
+    {icon:'clock',label:'Tiempo de trayecto ('+Math.round(q.minutes)+' min × '+money(q.breakdown.perMin)+')',value:money(q.breakdown.minCost)},
+    {icon:'shield',label:'Cuota de servicio y seguro',value:money(q.breakdown.serviceFee)}];
+  if(q.breakdown.fuelCost>0)rowsAll.push({icon:'fuel',label:'Combustible ('+q.breakdown.liters.toFixed(2)+' l)',value:money(q.breakdown.fuelCost)});
+  if(q.breakdown.discount>0)rowsAll.push({icon:'percent',label:'Descuento de bienvenida',value:'-'+money(q.breakdown.discount)});
+  rowsAll.push({icon:'check',label:'TOTAL',value:money(q.total)});
+  const rows=tk.showBreakdown?rowsAll:[rowsAll[rowsAll.length-1]];
   const logoUrl=tk.showLogo?(tk.logo||config.businessIcon||''):'';
   const eta=q.etaText||etaText();
   const lab='<b class="font-semibold" style="color:'+esc(tk.accent)+'">';
+  const tic=n=>'<span class="flex h-4 w-4 shrink-0 items-center justify-center" style="color:'+esc(tk.accent)+'">'+ticketIconSvg(n,'h-4 w-4')+'</span>';
+  const dRow=(icon,label,val)=>'<span class="flex items-center gap-1.5 min-w-0">'+tic(icon)+lab+esc(label)+'</b></span><span class="min-w-0 break-words">'+val+'</span>';
   const align=tk.logoAlign||'left';
   const logoImg=logoUrl?'<img src="'+esc(logoUrl)+'" alt="Logo" class="h-10 w-10 rounded-lg object-cover bg-white" onerror="this.remove()">':'';
   const iconSpan='<span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/15 text-white">'+ticketIconSvg(tk.icon,'h-5 w-5')+'</span>';
@@ -1327,15 +1427,16 @@ function ticketHtml(q,tk){
   else {headInner='<div class="flex items-center gap-3">'+logoImg+iconSpan+titleBlock+'</div>'+folioBlock;headCls='flex justify-between gap-3 flex-wrap text-white p-4';}
   return '<div class="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700" style="font-family:'+font+'">'
     +'<div class="'+headCls+'" style="background:'+esc(tk.primary)+'">'+headInner+'</div>'
-    +'<div class="p-4" style="background:'+esc(tk.bg)+';color:'+esc(tk.text)+'"><div class="grid grid-cols-[110px_1fr] gap-x-2 gap-y-1 text-[13px]">'
-    +(tk.showCustomer?lab+'Cliente</b><span>'+esc(q.customer.name||'—')+(q.customer.phone?' · '+esc(q.customer.phone):'')+'</span>':'')
-    +lab+'Origen</b><span>'+esc(q.origin.address)+'</span>'+lab+'Destino</b><span>'+esc(q.destination.address)+(q.destination.number?' #'+esc(q.destination.number):'')+(q.destination.references?' · '+esc(q.destination.references):'')+'</span>'
-    +(tk.showStops?(q.stops||[]).map((s,i)=>lab+'Parada '+(i+1)+'</b><span>'+esc(s.address)+'</span>').join(''):'')
-    +lab+'Distancia</b><span>'+q.km.toFixed(2)+' km'+(q.roundTrip?' (ida y vuelta)':'')+' · '+Math.round(q.minutes)+' min · '+esc(q.routeSource)+'</span>'
-    +(eta?lab+'Llegada</b><span>'+esc(eta)+'</span>':'')
-    +lab+'Vehículo</b><span>'+esc(q.vehicle)+'</span></div>'
+    +'<div class="p-4" style="background:'+esc(tk.bg)+';color:'+esc(tk.text)+'"><div class="grid grid-cols-[150px_1fr] gap-x-2 gap-y-1.5 text-[13px]">'
+    +(tk.showCustomer?dRow('user','Cliente',esc(q.customer.name||'—')+(q.customer.phone?' · '+esc(q.customer.phone):'')):'')
+    +dRow('pin','Origen',esc(q.origin.address))
+    +dRow('pin','Destino',esc(q.destination.address)+(q.destination.number?' #'+esc(q.destination.number):'')+(q.destination.references?' · '+esc(q.destination.references):''))
+    +(tk.showStops?(q.stops||[]).map((s,i)=>dRow('pin','Parada '+(i+1),esc(s.address))).join(''):'')
+    +dRow('route','Distancia',q.km.toFixed(2)+' km'+(q.roundTrip?' (ida y vuelta)':'')+' · '+Math.round(q.minutes)+' min · '+esc(q.routeSource))
+    +(eta?dRow('clock','Llegada',esc(eta)):'')
+    +dRow('auto','Vehículo',esc(q.vehicle))+'</div>'
     +(tk.showMap?'<img class="mt-3 w-full h-auto block rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100" id="ticketMapImg" alt="Mapa de la ruta" src="">':'')
-    +'<table class="w-full mt-3 text-sm"><tbody>'+rows.map(r=>'<tr class="border-b border-slate-100 dark:border-slate-800"><td class="py-2">'+esc(r[0])+'</td><td class="py-2 text-right font-mono font-semibold">'+esc(r[1])+'</td></tr>').join('')+'</tbody></table>'
+    +'<table class="w-full mt-3 text-sm"><tbody>'+rows.map(r=>'<tr class="border-b border-slate-100 dark:border-slate-800"><td class="py-2"><span class="flex items-center gap-2">'+tic(r.icon)+'<span>'+esc(r.label)+'</span></span></td><td class="py-2 text-right font-mono font-semibold">'+esc(r.value)+'</td></tr>').join('')+'</tbody></table>'
     +'</div></div>';
 }
 async function renderTicket(){
@@ -1352,6 +1453,7 @@ async function renderTicket(){
 async function ticketCanvas(){
   const q=currentQuote; if(!q)return null;
   const tk=ticketCfg(); const font=ticketFontStack(tk.font);
+  const icons=await loadTicketIcons(['user','pin','route','clock','auto','tag','shield','fuel','percent','check'],tk.accent);
   const c=document.createElement('canvas'); c.width=900; c.height=1400; const x=c.getContext('2d');
   x.fillStyle=tk.bg; x.fillRect(0,0,900,1400);
   x.fillStyle=tk.primary; x.fillRect(0,0,900,110);
@@ -1378,21 +1480,22 @@ async function ticketCanvas(){
     if(tk.showFolio){x.textAlign='right'; x.font='bold 20px '+font; x.fillText(q.folio,870,48); x.font='15px '+font; x.fillText(q.dateText,870,80); x.textAlign='left';}
   }
   let y=150; x.font='16px '+font;
-  const line=(k,v)=>{x.fillStyle='#6b7280';x.fillText(k,30,y);x.fillStyle=tk.text;x.fillText(String(v).slice(0,78),200,y);y+=28;};
-  if(tk.showCustomer)line('Cliente:',(q.customer.name||'—')+(q.customer.phone?' · '+q.customer.phone:''));
-  line('Origen:',q.origin.address); line('Destino:',q.destination.address+(q.destination.number?' #'+q.destination.number:''));
-  if(tk.showStops)(q.stops||[]).forEach((s,i)=>line('Parada '+(i+1)+':',s.address));
-  line('Distancia:',q.km.toFixed(2)+' km'+(q.roundTrip?' (ida y vuelta)':'')+' · '+Math.round(q.minutes)+' min · '+q.routeSource);
-  const eta=q.etaText||etaText(); if(eta)line('Llegada:',eta);
-  line('Vehículo:',q.vehicle); y+=10;
+  const drawIcon=(name,yy)=>{const im=icons[name]; if(!im)return; try{x.drawImage(im,30,yy-15,18,18);}catch(e){}};
+  const line=(icon,k,v)=>{drawIcon(icon,y);x.fillStyle='#6b7280';x.fillText(k,56,y);x.fillStyle=tk.text;x.fillText(String(v).slice(0,72),200,y);y+=28;};
+  if(tk.showCustomer)line('user','Cliente:',(q.customer.name||'—')+(q.customer.phone?' · '+q.customer.phone:''));
+  line('pin','Origen:',q.origin.address); line('pin','Destino:',q.destination.address+(q.destination.number?' #'+q.destination.number:''));
+  if(tk.showStops)(q.stops||[]).forEach((s,i)=>line('pin','Parada '+(i+1)+':',s.address));
+  line('route','Distancia:',q.km.toFixed(2)+' km'+(q.roundTrip?' (ida y vuelta)':'')+' · '+Math.round(q.minutes)+' min · '+q.routeSource);
+  const eta=q.etaText||etaText(); if(eta)line('clock','Llegada:',eta);
+  line('auto','Vehículo:',q.vehicle); y+=10;
   if(tk.showMap&&ticketMapImg){const im=new Image(); im.src=ticketMapImg; try{x.drawImage(im,30,y,840,300);}catch(e){} y+=320;}
-  const rowsAll=[['Tarifa base',money(q.breakdown.base)],['Distancia',money(q.breakdown.kmCost)],['Tiempo de trayecto',money(q.breakdown.minCost)],['Cuota de servicio y seguro',money(q.breakdown.serviceFee)]];
-  if(q.breakdown.fuelCost>0)rowsAll.push(['Combustible ('+q.breakdown.liters.toFixed(2)+' l)',money(q.breakdown.fuelCost)]);
-  if(q.breakdown.discount>0)rowsAll.push(['Descuento de bienvenida','-'+money(q.breakdown.discount)]);
-  rowsAll.push(['TOTAL',money(q.total)]);
-  const rows=tk.showBreakdown?rowsAll:[['TOTAL',money(q.total)]];
+  const rowsAll=[['tag','Tarifa base',money(q.breakdown.base)],['route','Distancia',money(q.breakdown.kmCost)],['clock','Tiempo de trayecto',money(q.breakdown.minCost)],['shield','Cuota de servicio y seguro',money(q.breakdown.serviceFee)]];
+  if(q.breakdown.fuelCost>0)rowsAll.push(['fuel','Combustible ('+q.breakdown.liters.toFixed(2)+' l)',money(q.breakdown.fuelCost)]);
+  if(q.breakdown.discount>0)rowsAll.push(['percent','Descuento de bienvenida','-'+money(q.breakdown.discount)]);
+  rowsAll.push(['check','TOTAL',money(q.total)]);
+  const rows=tk.showBreakdown?rowsAll:[rowsAll[rowsAll.length-1]];
   x.font='16px '+font;
-  rows.forEach(r=>{x.fillStyle=tk.text;x.fillText(r[0],30,y);x.textAlign='right';x.fillText(r[1],870,y);x.textAlign='left';y+=30;x.strokeStyle='#e2e8f0';x.beginPath();x.moveTo(30,y-8);x.lineTo(870,y-8);x.stroke();});
+  rows.forEach(r=>{drawIcon(r[0],y);x.fillStyle=tk.text;x.fillText(r[1],56,y);x.textAlign='right';x.fillText(r[2],870,y);x.textAlign='left';y+=30;x.strokeStyle='#e2e8f0';x.beginPath();x.moveTo(30,y-8);x.lineTo(870,y-8);x.stroke();});
   y+=20;
   x.fillStyle='#6b7280'; x.font='14px '+font; x.fillText('Cotización sujeta a confirmación. Gracias por confiar en '+config.businessName+'.',30,y);
   const _h=Math.min(1400,Math.max(200,y+24));
@@ -1416,19 +1519,32 @@ async function downloadPdf(){
   else if(_al2==='right'){_addLogo2(519); const _rx=_lim2?505:559; doc.setFontSize(17); doc.text(config.businessName,_rx,32,{align:'right'}); doc.setFontSize(10); doc.text('Cotizador de viajes · Ticket',_rx,52,{align:'right'}); if(_td.showFolio){doc.setFontSize(12); doc.text(q.folio,36,32); doc.setFontSize(9); doc.text(q.dateText,36,52);}}
   else {let _nx2=36; if(_lim2){_addLogo2(36); _nx2=86;} doc.setFontSize(17); doc.text(config.businessName,_nx2,32); doc.setFontSize(10); doc.text('Cotizador de viajes · Ticket',_nx2,52); if(_td.showFolio){doc.setFontSize(12); doc.text(q.folio,559,32,{align:'right'}); doc.setFontSize(9); doc.text(q.dateText,559,52,{align:'right'});}}
   doc.setTextColor(35,35,35); let y=95; doc.setFontSize(10);
+  const _pngCache={};
+  const _iconFor=async n=>{if(_pngCache[n]!==undefined)return _pngCache[n]; _pngCache[n]=await ticketIconPng(n,_td.accent); return _pngCache[n];};
   const lines=[];
-  if(_td.showCustomer)lines.push(['Cliente',(q.customer.name||'—')+(q.customer.phone?' · '+q.customer.phone:'')]);
-  lines.push(['Origen',q.origin.address],['Destino',q.destination.address+(q.destination.number?' #'+q.destination.number:'')]);
-  if(_td.showStops)(q.stops||[]).forEach((s,i)=>lines.push(['Parada '+(i+1),s.address]));
-  lines.push(['Distancia',q.km.toFixed(2)+' km · '+Math.round(q.minutes)+' min · '+q.routeSource],['Vehículo',q.vehicle]);
-  const _eta=q.etaText||etaText(); if(_eta)lines.push(['Llegada',_eta]);
-  lines.forEach(l=>{doc.text(l[0]+':',36,y); doc.text(doc.splitTextToSize(l[1],420),110,y); y+=26;});
+  if(_td.showCustomer)lines.push(['user','Cliente',(q.customer.name||'—')+(q.customer.phone?' · '+q.customer.phone:'')]);
+  lines.push(['pin','Origen',q.origin.address],['pin','Destino',q.destination.address+(q.destination.number?' #'+q.destination.number:'')]);
+  if(_td.showStops)(q.stops||[]).forEach((s,i)=>lines.push(['pin','Parada '+(i+1),s.address]));
+  lines.push(['route','Distancia',q.km.toFixed(2)+' km · '+Math.round(q.minutes)+' min · '+q.routeSource],['auto','Vehículo',q.vehicle]);
+  const _eta=q.etaText||etaText(); if(_eta)lines.push(['clock','Llegada',_eta]);
+  for(const l of lines){
+    const _ic=await _iconFor(l[0]);
+    if(_ic){try{doc.addImage(_ic,'PNG',36,y-7,10,10);}catch(e){}}
+    doc.text(l[1]+':',50,y); doc.text(doc.splitTextToSize(l[2],406),110,y); y+=26;
+  }
   if(_td.showMap&&ticketMapImg){try{doc.addImage(ticketMapImg,'JPEG',36,y,523,200); y+=215;}catch(e){}}
-  const rows=[['Tarifa base',money(q.breakdown.base)],['Distancia',money(q.breakdown.kmCost)],['Tiempo de trayecto',money(q.breakdown.minCost)],['Cuota de servicio y seguro',money(q.breakdown.serviceFee)]];
-  if(q.breakdown.fuelCost>0)rows.push(['Combustible ('+q.breakdown.liters.toFixed(2)+' l)',money(q.breakdown.fuelCost)]);
-  if(q.breakdown.discount>0)rows.push(['Descuento de bienvenida','-'+money(q.breakdown.discount)]);
-  rows.push(['TOTAL',money(q.total)]);
-  doc.autoTable({startY:y,head:[['Concepto','Importe']],body:rows,theme:'striped',headStyles:{fillColor:_pr}});
+  const rows=[
+    ['tag','Tarifa base',money(q.breakdown.base)],
+    ['route','Distancia',money(q.breakdown.kmCost)],
+    ['clock','Tiempo de trayecto',money(q.breakdown.minCost)],
+    ['shield','Cuota de servicio y seguro',money(q.breakdown.serviceFee)]];
+  if(q.breakdown.fuelCost>0)rows.push(['fuel','Combustible ('+q.breakdown.liters.toFixed(2)+' l)',money(q.breakdown.fuelCost)]);
+  if(q.breakdown.discount>0)rows.push(['percent','Descuento de bienvenida','-'+money(q.breakdown.discount)]);
+  rows.push(['check','TOTAL',money(q.total)]);
+  const _rowsShown=_td.showBreakdown?rows:[rows[rows.length-1]];
+  const _pngsShown=[];
+  for(const r of _rowsShown)_pngsShown.push(await _iconFor(r[0]));
+  doc.autoTable({startY:y,head:[['','Concepto','Importe']],body:_rowsShown.map(r=>['',r[1],r[2]]),theme:'striped',headStyles:{fillColor:_pr},columnStyles:{0:{cellWidth:14},2:{halign:'right'}},didDrawCell:function(d){if(d.section==='body'&&d.column.index===0){const _ic=_pngsShown[d.row.index]; if(_ic){try{doc.addImage(_ic,'PNG',d.cell.x+2,d.cell.y+(d.cell.height-10)/2,10,10);}catch(e){}}}}});
   doc.save(q.folio+'.pdf'); toast('PDF descargado.','ok');
 }
 async function downloadJpeg(){
@@ -1525,9 +1641,40 @@ shield:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>',
 route:'<circle cx="6" cy="19" r="3"></circle><circle cx="18" cy="5" r="3"></circle><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"></path>',
 ticket:'<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"></path><path d="M13 5v2m0 10v2m0-14v2"></path>',
 phone:'<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"></path>',
-star:'<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>'};
-const TICKET_ICON_NAMES={auto:'Auto',pin:'Pin',clock:'Reloj',shield:'Escudo',route:'Ruta',ticket:'Ticket',phone:'Teléfono',star:'Estrella'};
+star:'<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>',
+user:'<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle>',
+tag:'<path d="M20.59 13.41 11 3H4v7l9.59 9.59a2 2 0 0 0 2.82 0l4.18-4.18a2 2 0 0 0 0-2.82z"></path><line x1="7" x2="7.01" y1="7" y2="7"></line>',
+check:'<polyline points="20 6 9 17 4 12"></polyline>',
+fuel:'<path d="M3 22h12"></path><path d="M4 9h10"></path><path d="M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18"></path><path d="M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 4 0V9.83a2 2 0 0 0-.59-1.42L18 6"></path>',
+percent:'<line x1="19" x2="5" y1="5" y2="19"></line><circle cx="6.5" cy="6.5" r="2.5"></circle><circle cx="17.5" cy="17.5" r="2.5"></circle>'};
+const TICKET_ICON_NAMES={auto:'Auto',pin:'Pin',clock:'Reloj',shield:'Escudo',route:'Ruta',ticket:'Ticket',phone:'Teléfono',star:'Estrella',user:'Usuario',tag:'Etiqueta',check:'Check',fuel:'Combustible',percent:'Porcentaje'};
 function ticketIconSvg(name,cls){const inner=TICKET_ICONS[name]||TICKET_ICONS.ticket;return '<svg class="'+(cls||'h-5 w-5')+'" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">'+inner+'</svg>';}
+const _ticketIconCache={};
+function ticketIconSvgString(name,color){return '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="'+(color||'#059669')+'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+(TICKET_ICONS[name]||TICKET_ICONS.ticket)+'</svg>';}
+async function loadTicketIconImg(name,color){
+  const key=name+'|'+(color||'');
+  if(_ticketIconCache[key]!==undefined)return _ticketIconCache[key];
+  const url='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(ticketIconSvgString(name,color));
+  const im=await loadImg(url);
+  _ticketIconCache[key]=im||null;
+  return _ticketIconCache[key];
+}
+async function loadTicketIcons(names,color){
+  const out={};
+  await Promise.all((names||[]).map(async n=>{out[n]=await loadTicketIconImg(n,color);}));
+  return out;
+}
+async function ticketIconPng(name,color){
+  const im=await loadTicketIconImg(name,color);
+  if(!im)return null;
+  try{
+    const c=document.createElement('canvas'); c.width=32; c.height=32;
+    const cx=c.getContext('2d'); if(!cx)return null;
+    cx.drawImage(im,0,0,32,32);
+    const url=c.toDataURL('image/png');
+    return (url&&url.indexOf('data:image/png')===0)?url:null;
+  }catch(e){return null;}
+}
 function fmtTime(d){return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');}
 function etaText(){if(!routeEta)return '';const min=Math.max(0,Math.round((routeEta.getTime()-Date.now())/60000));let s='Llegada '+fmtTime(routeEta)+' ('+min+' min)';if(trafficLive&&trafficDelayMin>0)s+=' · +'+trafficDelayMin+' min por tráfico';return s;}
 function updateEtaUI(){const fv=$('fareEtaVal');if(fv)fv.textContent=routeEta?fmtTime(routeEta):'—';const fn=$('fareEtaNote');if(fn)fn.textContent=routeEta?((trafficLive&&trafficDelayMin>0)?'+'+trafficDelayMin+' min por tráfico':'Llegada estimada'):'Calcula la ruta para ver tu llegada.';const _em=routeEta?Math.max(0,Math.round((routeEta.getTime()-Date.now())/60000)):0;const chip=$('etaChipText');if(chip)chip.textContent=routeEta?('Llega '+fmtTime(routeEta)+' · '+_em+' min'+(trafficLive&&trafficDelayMin>0?' · +'+trafficDelayMin+' min por tráfico':'')):'3 - 5 min';const mb=$('mapBadge');if(mb&&routeKm)mb.textContent=Math.round(routeMin||0)+' min (~'+(routeKm||0).toFixed(1)+' km)'+(routeEta?' · llega '+fmtTime(routeEta):'');}
@@ -1537,8 +1684,73 @@ function syncOverlayLayers(){if(!map||!window.L)return;const key=(config.cotizad
 function usePreciseLocation(){if(!navigator.geolocation){toast('Tu navegador no permite GPS.','error');return;}navigator.geolocation.getCurrentPosition(p=>{const lat=p.coords.latitude,lng=p.coords.longitude,acc=Math.round(p.coords.accuracy||0);const info=$('preciseInfo');if(info)info.textContent='Ubicación precisa: '+lat.toFixed(5)+', '+lng.toFixed(5)+' · precisión ±'+acc+' m';if(map&&window.L){if(accuracyCircle){try{map.removeLayer(accuracyCircle);}catch(e){}}if(preciseMarker){try{map.removeLayer(preciseMarker);}catch(e){}}accuracyCircle=L.circle([lat,lng],{radius:Math.max(acc,10),color:'#0f172a',weight:2,fillOpacity:0.08}).addTo(map);preciseMarker=L.marker([lat,lng],{icon:markerA(),title:'Mi ubicación precisa'}).addTo(map);map.setView([lat,lng],16);}setOrigin(lat,lng,null);reverseGeocode(lat,lng,'origin');if(destPoint)computeRoute();toast('Ubicación precisa: ±'+acc+' m.','ok');},()=>toast('No se pudo obtener tu ubicación precisa.','error'),{enableHighAccuracy:true,timeout:10000,maximumAge:0});}
 const DIAL_CODES=[{c:'México',d:'+52'},{c:'Estados Unidos',d:'+1'},{c:'Canadá',d:'+1'},{c:'España',d:'+34'},{c:'Argentina',d:'+54'},{c:'Bolivia',d:'+591'},{c:'Brasil',d:'+55'},{c:'Chile',d:'+56'},{c:'Colombia',d:'+57'},{c:'Costa Rica',d:'+506'},{c:'Cuba',d:'+53'},{c:'Ecuador',d:'+593'},{c:'El Salvador',d:'+503'},{c:'Guatemala',d:'+502'},{c:'Honduras',d:'+504'},{c:'Nicaragua',d:'+505'},{c:'Panamá',d:'+507'},{c:'Paraguay',d:'+595'},{c:'Perú',d:'+51'},{c:'Puerto Rico',d:'+1'},{c:'República Dominicana',d:'+1'},{c:'Uruguay',d:'+598'},{c:'Venezuela',d:'+58'},{c:'Alemania',d:'+49'},{c:'Francia',d:'+33'},{c:'Italia',d:'+39'},{c:'Reino Unido',d:'+44'},{c:'Portugal',d:'+351'},{c:'Países Bajos',d:'+31'},{c:'Bélgica',d:'+32'},{c:'Suiza',d:'+41'},{c:'Austria',d:'+43'},{c:'Polonia',d:'+48'},{c:'Grecia',d:'+30'},{c:'Turquía',d:'+90'},{c:'Rusia',d:'+7'},{c:'Ucrania',d:'+380'},{c:'China',d:'+86'},{c:'Japón',d:'+81'},{c:'Corea del Sur',d:'+82'},{c:'India',d:'+91'},{c:'Australia',d:'+61'},{c:'Nueva Zelanda',d:'+64'},{c:'Sudáfrica',d:'+27'},{c:'Egipto',d:'+20'},{c:'Marruecos',d:'+212'},{c:'Emiratos Árabes Unidos',d:'+971'},{c:'Arabia Saudita',d:'+966'},{c:'Israel',d:'+972'}];
 function validPhoneFor(dial,digits){if(dial==='+52'||dial==='+1')return /^\d{10}$/.test(digits);return /^\d{6,15}$/.test(digits);}
-function renderDialOptions(filter){const box=$('dialOptions');if(!box)return;const q=norm(filter||'');const list=DIAL_CODES.filter(x=>!q||norm(x.c).includes(q)||x.d.replace('+','').includes(q.replace('+','')));box.innerHTML=list.length?list.map(x=>'<button type="button" class="dial-item" data-dial="'+x.d+'" data-country="'+esc(x.c)+'"><b>'+esc(x.c)+'</b><span>'+esc(x.d)+'</span></button>').join(''):'<p class="px-3 py-2 text-sm text-slate-500 dark:text-slate-400">Sin resultados para esa búsqueda.</p>';box.querySelectorAll('[data-dial]').forEach(b=>{b.onclick=()=>{selectedDialCode=b.dataset.dial;try{localStorage.setItem(LS_DIAL,selectedDialCode);}catch(e){}const lbl=$('dialBtnLabel');if(lbl)lbl.textContent=selectedDialCode;const dl=$('dialList');if(dl)dl.classList.add('hidden');const db=$('dialBtn');if(db)db.setAttribute('aria-expanded','false');const ph=$('customerPhone');if(ph)ph.focus();};});}
-function initDial(){const lbl=$('dialBtnLabel');if(lbl)lbl.textContent=selectedDialCode;const btn=$('dialBtn');if(btn)btn.onclick=e=>{e.stopPropagation();const dl=$('dialList');if(!dl)return;const open=dl.classList.toggle('hidden');btn.setAttribute('aria-expanded',String(!open));if(!open){renderDialOptions('');const s=$('dialSearch');if(s){s.value='';s.focus();}}};const s=$('dialSearch');if(s)s.addEventListener('input',()=>renderDialOptions(s.value));const ph=$('customerPhone');if(ph)ph.addEventListener('input',()=>{ph.value=ph.value.replace(/\D/g,'').slice(0,15);});document.addEventListener('click',e=>{const dl=$('dialList');if(!dl||dl.classList.contains('hidden'))return;if(!$('dialBtn').contains(e.target)&&!dl.contains(e.target)){dl.classList.add('hidden');const db=$('dialBtn');if(db)db.setAttribute('aria-expanded','false');}});}
+function dialListFor(filter){
+  const q=norm(filter||'');
+  return DIAL_CODES.filter(x=>!q||norm(x.c).includes(q)||x.d.replace('+','').includes(q.replace('+','')));
+}
+function renderDialOptions(filter,boxId,onPick){
+  const box=$(boxId||'dialOptions'); if(!box)return;
+  const list=dialListFor(filter);
+  box.innerHTML=list.length?list.map(x=>'<button type="button" class="dial-item" data-dial="'+x.d+'" data-country="'+esc(x.c)+'"><b>'+esc(x.c)+'</b><span>'+esc(x.d)+'</span></button>').join(''):'<p class="px-3 py-2 text-sm text-slate-500 dark:text-slate-400">Sin resultados para esa búsqueda.</p>';
+  box.querySelectorAll('[data-dial]').forEach(b=>{b.onclick=()=>{if(onPick)onPick(b.dataset.dial);};});
+}
+function renderDialOptionsForPassenger(filter){renderDialOptions(filter,'dialOptions',d=>{
+  selectedDialCode=d;
+  try{localStorage.setItem(LS_DIAL,selectedDialCode);}catch(e){}
+  const lbl=$('dialBtnLabel'); if(lbl)lbl.textContent=selectedDialCode;
+  const dl=$('dialList'); if(dl)dl.classList.add('hidden');
+  const db=$('dialBtn'); if(db)db.setAttribute('aria-expanded','false');
+  const ph=$('customerPhone'); if(ph)ph.focus();
+});}
+function initDial(){const lbl=$('dialBtnLabel');if(lbl)lbl.textContent=selectedDialCode;const btn=$('dialBtn');if(btn)btn.onclick=e=>{e.stopPropagation();const dl=$('dialList');if(!dl)return;const open=dl.classList.toggle('hidden');btn.setAttribute('aria-expanded',String(!open));if(!open){renderDialOptionsForPassenger('');const s=$('dialSearch');if(s){s.value='';s.focus();}}};const s=$('dialSearch');if(s)s.addEventListener('input',()=>renderDialOptionsForPassenger(s.value));const ph=$('customerPhone');if(ph)ph.addEventListener('input',()=>{ph.value=ph.value.replace(/\D/g,'').slice(0,15);});document.addEventListener('click',e=>{const dl=$('dialList');if(!dl||dl.classList.contains('hidden'))return;if(!$('dialBtn').contains(e.target)&&!dl.contains(e.target)){dl.classList.add('hidden');const db=$('dialBtn');if(db)db.setAttribute('aria-expanded','false');}});}
+/* Lada del negocio (Admin > Negocio): mismo selector del pasajero. */
+let selectedAdminDialCode='+52';
+function splitBizWhatsapp(digits){
+  const d=String(digits||'').replace(/\D/g,'').replace(/^0+/,'');
+  if(!d)return {dial:'+52',local:''};
+  const codes=[...new Set(DIAL_CODES.map(x=>x.d.replace('+','')))].sort((a,b)=>b.length-a.length);
+  for(const code of codes){
+    if(d.indexOf(code)===0){
+      const rest=d.slice(code.length);
+      if(rest.length>=6&&rest.length<=15)return {dial:'+'+code,local:rest};
+    }
+  }
+  return {dial:'+52',local:d};
+}
+function renderDialOptionsForAdmin(filter){renderDialOptions(filter,'adminDialOptions',dd=>{
+  selectedAdminDialCode=dd;
+  const lbl=$('adminDialBtnLabel'); if(lbl)lbl.textContent=selectedAdminDialCode;
+  const dl=$('adminDialList'); if(dl)dl.classList.add('hidden');
+  const db=$('adminDialBtn'); if(db)db.setAttribute('aria-expanded','false');
+  const inp=$('fWhatsapp'); if(inp)inp.focus();
+});}
+function initAdminDial(){
+  const split=splitBizWhatsapp(config.whatsapp||'');
+  selectedAdminDialCode=split.dial;
+  const lbl=$('adminDialBtnLabel'); if(lbl)lbl.textContent=selectedAdminDialCode;
+  const inp=$('fWhatsapp'); if(inp)inp.value=split.local;
+  const btn=$('adminDialBtn');
+  if(btn)btn.onclick=e=>{e.stopPropagation();const dl=$('adminDialList');if(!dl)return;const open=dl.classList.toggle('hidden');btn.setAttribute('aria-expanded',String(!open));if(!open){renderDialOptionsForAdmin('');const s=$('adminDialSearch');if(s){s.value='';s.focus();}}};
+  const s=$('adminDialSearch');
+  if(s)s.addEventListener('input',()=>renderDialOptionsForAdmin(s.value));
+  if(inp)inp.addEventListener('input',()=>{
+    inp.value=inp.value.replace(/\D/g,'').slice(0,15);
+    const raw=inp.value;
+    if(raw.length>=11){
+      const sp=splitBizWhatsapp(raw);
+      if(sp.local&&sp.local.length>=6&&sp.local!==raw){
+        selectedAdminDialCode=sp.dial;
+        const lb=$('adminDialBtnLabel'); if(lb)lb.textContent=selectedAdminDialCode;
+        inp.value=sp.local;
+      }
+    }
+  });
+  document.addEventListener('click',e=>{
+    const dl=$('adminDialList'); if(!dl||dl.classList.contains('hidden'))return;
+    const b=$('adminDialBtn');
+    if(b&&!b.contains(e.target)&&!dl.contains(e.target)){dl.classList.add('hidden'); b.setAttribute('aria-expanded','false');}
+  });
+}
 function openAdminTab(tab){openAdmin();renderAdminTab(tab||'negocio');}
 function ticketAdminHtml(){const tk=ticketCfg();const chk=(id,on,label)=>'<label class="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200"><input type="checkbox" id="'+id+'" class="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-800" '+(on?'checked':'')+'> '+label+'</label>';const col=(id,label,v)=>'<div><label class="'+labelCls+'">'+label+'</label><input id="'+id+'" type="color" class="'+inputCls+'" value="'+esc(v||'#0f172a')+'"></div>';return '<h3 class="font-bold text-slate-900 dark:text-white mb-3">Diseño del ticket</h3><div class="space-y-4"><div><h4 class="text-xs font-bold text-slate-900 dark:text-white mb-2">Qué se muestra en el ticket</h4><div class="grid grid-cols-2 gap-2">'+chk('tkShowLogo',tk.showLogo,'Logo')+chk('tkShowMap',tk.showMap,'Mapa de la ruta')+chk('tkShowBreakdown',tk.showBreakdown,'Desglose de tarifa')+chk('tkShowCustomer',tk.showCustomer,'Datos del cliente')+chk('tkShowStops',tk.showStops,'Paradas intermedias')+chk('tkShowFolio',tk.showFolio,'Folio y fecha')+'</div></div><div><label class="'+labelCls+'">Logo del ticket (vacío = usa el icono del negocio)</label><div class="flex items-start gap-3"><img id="tkLogoPreview" class="h-12 w-12 shrink-0 rounded-xl border border-slate-200 dark:border-slate-700 object-cover" src="'+esc(tk.logo||config.businessIcon||'')+'" alt="Vista previa del logo del ticket" '+((tk.logo||config.businessIcon)?'':'style="display:none"')+'><div class="flex-1 space-y-2"><input id="tkLogoFile" type="file" accept="image/png,image/jpeg,image/svg+xml" class="'+inputCls+'"><input id="tkLogoUrl" class="'+inputCls+'" value="'+esc(tk.logo||'')+'" placeholder="o pega una URL de imagen https://…"></div></div></div><div><label class="'+labelCls+'">Alineación del logo</label><select id="tkLogoAlign" class="'+inputCls+'">'+['left','center','right'].map(a=>'<option value="'+a+'"'+(tk.logoAlign===a?' selected':'')+'>'+({left:'Izquierda',center:'Centro',right:'Derecha'})[a]+'</option>').join('')+'</select></div><div class="grid grid-cols-2 sm:grid-cols-4 gap-2">'+col('tkPrimary','Color primario',tk.primary)+col('tkAccent','Color de acento',tk.accent)+col('tkBg','Color de fondo',tk.bg)+col('tkText','Color de texto',tk.text)+'</div><div><label class="'+labelCls+'">Tipografía del ticket</label><select id="tkFont" class="'+inputCls+'">'+['Inter','Sistema','Serif','Mono'].map(f=>'<option'+(tk.font===f?' selected':'')+'>'+f+'</option>').join('')+'</select></div><div><h4 class="text-xs font-bold text-slate-900 dark:text-white mb-2">Biblioteca de iconos (encabezado del ticket)</h4><div class="grid grid-cols-4 gap-2">'+Object.keys(TICKET_ICONS).map(k=>'<button type="button" class="tk-icon-btn" data-tk-icon="'+k+'" data-sel="'+(tk.icon===k?'1':'')+'">'+ticketIconSvg(k,'h-5 w-5')+'<span>'+TICKET_ICON_NAMES[k]+'</span></button>').join('')+'</div></div><div><button id="saveTicketDesign" class="rounded-xl bg-slate-900 dark:bg-white px-4 py-2.5 text-sm font-bold text-white dark:text-slate-900" type="button">Guardar diseño del ticket</button> <button id="resetTicketDesign" class="rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm font-bold text-slate-700 dark:text-slate-200" type="button">Restablecer</button></div><div><h4 class="text-xs font-bold text-slate-900 dark:text-white mb-2">Vista previa en vivo</h4><div id="ticketLivePreview" class="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700"><p class="p-3 text-sm text-slate-500 dark:text-slate-400">Generando vista previa…</p></div><p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Ejemplo: Ana Pérez · Marina Las Hadas → Av. Elías Zamora #125 · 3.2 km · 10 min. Se actualiza al cambiar cualquier control, sin guardar.</p></div><p class="text-xs text-slate-500 dark:text-slate-400">El diseño se aplica a la vista previa, al JPEG y al PDF del ticket.</p></div>';}
 
@@ -1571,7 +1783,7 @@ function applyConfigToUI(){
 }
 function adminTabHtml(tab){
   const p=config.pricing, c=config;
-  if(tab==='negocio')return '<h3 class="font-bold text-slate-900 dark:text-white mb-3">Negocio</h3><div class="space-y-2.5"><div><label class="'+labelCls+'">Nombre del negocio</label><input id="fBizName" class="'+inputCls+'" value="'+esc(c.businessName)+'"></div><div><label class="'+labelCls+'">Eslogan</label><input id="fTagline" class="'+inputCls+'" value="'+esc(c.tagline)+'"></div><div><label class="'+labelCls+'">WhatsApp del negocio (internacional, sin +)</label><input id="fWhatsapp" class="'+inputCls+'" value="'+esc(c.whatsapp)+'" placeholder="Ej. 523141234567"></div><div><label class="'+labelCls+'">Icono del sitio (favicon y marca del encabezado)</label><div class="flex items-start gap-3"><img id="fIconPreview" class="h-12 w-12 shrink-0 rounded-xl border border-slate-200 dark:border-slate-700 object-cover" src="'+esc(c.businessIcon||'')+'" alt="Vista previa del icono" '+(c.businessIcon?'':'style="display:none"')+'><div class="flex-1 space-y-2"><input id="fIconFile" type="file" accept="image/png,image/jpeg,image/svg+xml" class="'+inputCls+'"><input id="fIconUrl" class="'+inputCls+'" value="" placeholder="o pega una URL de imagen https://…"><button id="fIconRemove" class="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200" type="button">Quitar icono</button><p class="text-xs text-slate-500 dark:text-slate-400">PNG/JPG/SVG, de preferencia cuadrado; se reduce a 512×512 como máximo.</p></div></div></div><div class="grid grid-cols-1 sm:grid-cols-3 gap-2"><div><label class="'+labelCls+'">Facebook (URL)</label><input id="fFb" class="'+inputCls+'" value="'+esc(c.social.facebook||'')+'" placeholder="https://facebook.com/…"></div><div><label class="'+labelCls+'">Instagram (URL)</label><input id="fIg" class="'+inputCls+'" value="'+esc(c.social.instagram||'')+'" placeholder="https://instagram.com/…"></div><div><label class="'+labelCls+'">Sitio web (URL)</label><input id="fWeb" class="'+inputCls+'" value="'+esc(c.social.website||'')+'" placeholder="https://…"></div></div><div><label class="'+labelCls+'">Origen (dirección)</label><input id="fOrigin" class="'+inputCls+'" value="'+esc(c.origin.address)+'"></div><div class="grid grid-cols-2 gap-2"><div><label class="'+labelCls+'">Latitud</label><input id="fLat" type="number" step="0.000001" class="'+inputCls+'" value="'+c.origin.lat+'"></div><div><label class="'+labelCls+'">Longitud</label><input id="fLng" type="number" step="0.000001" class="'+inputCls+'" value="'+c.origin.lng+'"></div></div><div id="adminOriginMap" class="rounded-xl border border-slate-200 dark:border-slate-700" style="height:260px;z-index:1"></div><p class="text-xs text-slate-500 dark:text-slate-400">Toca el mapa para fijar el origen. Guarda para aplicar.</p><button id="saveNegocio" class="rounded-xl bg-slate-900 dark:bg-white px-4 py-2.5 text-sm font-bold text-white dark:text-slate-900" type="button">Guardar negocio</button></div>';
+  if(tab==='negocio')return '<h3 class="font-bold text-slate-900 dark:text-white mb-3">Negocio</h3><div class="space-y-2.5"><div><label class="'+labelCls+'">Nombre del negocio</label><input id="fBizName" class="'+inputCls+'" value="'+esc(c.businessName)+'"></div><div><label class="'+labelCls+'">Eslogan</label><input id="fTagline" class="'+inputCls+'" value="'+esc(c.tagline)+'"></div><div><label class="'+labelCls+'">WhatsApp del negocio</label><div class="relative"><div class="flex gap-2"><button id="adminDialBtn" type="button" aria-haspopup="listbox" aria-expanded="false" class="flex shrink-0 items-center gap-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-2.5 py-2 text-sm font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-700"><span id="adminDialBtnLabel">+52</span><svg class="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg></button><input id="fWhatsapp" class="'+inputCls+'" value="" placeholder="Ej. 3141234567" type="tel" inputmode="numeric" maxlength="15"></div><div id="adminDialList" class="absolute left-0 right-0 top-full z-50 mt-1 hidden overflow-hidden rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 shadow-lg"><input id="adminDialSearch" class="w-full border-b border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white placeholder:text-slate-400" placeholder="Buscar país o lada…" autocomplete="off"><div id="adminDialOptions" class="max-h-60 overflow-auto" role="listbox"></div></div></div></div><div><label class="'+labelCls+'">Icono del sitio (favicon y marca del encabezado)</label><div class="flex items-start gap-3"><img id="fIconPreview" class="h-12 w-12 shrink-0 rounded-xl border border-slate-200 dark:border-slate-700 object-cover" src="'+esc(c.businessIcon||'')+'" alt="Vista previa del icono" '+(c.businessIcon?'':'style="display:none"')+'><div class="flex-1 space-y-2"><input id="fIconFile" type="file" accept="image/png,image/jpeg,image/svg+xml" class="'+inputCls+'"><input id="fIconUrl" class="'+inputCls+'" value="" placeholder="o pega una URL de imagen https://…"><button id="fIconRemove" class="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200" type="button">Quitar icono</button><p class="text-xs text-slate-500 dark:text-slate-400">PNG/JPG/SVG, de preferencia cuadrado; se reduce a 512×512 como máximo.</p></div></div></div><div class="grid grid-cols-1 sm:grid-cols-3 gap-2"><div><label class="'+labelCls+'">Facebook (URL)</label><input id="fFb" class="'+inputCls+'" value="'+esc(c.social.facebook||'')+'" placeholder="https://facebook.com/…"></div><div><label class="'+labelCls+'">Instagram (URL)</label><input id="fIg" class="'+inputCls+'" value="'+esc(c.social.instagram||'')+'" placeholder="https://instagram.com/…"></div><div><label class="'+labelCls+'">Sitio web (URL)</label><input id="fWeb" class="'+inputCls+'" value="'+esc(c.social.website||'')+'" placeholder="https://…"></div></div><div><label class="'+labelCls+'">Origen (dirección)</label><input id="fOrigin" class="'+inputCls+'" value="'+esc(c.origin.address)+'"></div><div class="grid grid-cols-2 gap-2"><div><label class="'+labelCls+'">Latitud</label><input id="fLat" type="number" step="0.000001" class="'+inputCls+'" value="'+c.origin.lat+'"></div><div><label class="'+labelCls+'">Longitud</label><input id="fLng" type="number" step="0.000001" class="'+inputCls+'" value="'+c.origin.lng+'"></div></div><div id="adminOriginMap" class="rounded-xl border border-slate-200 dark:border-slate-700" style="height:260px;z-index:1"></div><p class="text-xs text-slate-500 dark:text-slate-400">Toca el mapa para fijar el origen. Guarda para aplicar.</p><button id="saveNegocio" class="rounded-xl bg-slate-900 dark:bg-white px-4 py-2.5 text-sm font-bold text-white dark:text-slate-900" type="button">Guardar negocio</button></div>';
   if(tab==='tarifas')return '<h3 class="font-bold text-slate-900 dark:text-white mb-3">Tarifas <span class="text-xs font-normal text-slate-500">· Total = base + km×tarifaKm + min×tarifaMin + cuota − descuento (+ combustible si está activo). Sin margen.</span></h3><div class="grid grid-cols-2 sm:grid-cols-3 gap-2"><div><label class="'+labelCls+'">Tarifa base ($)</label><input id="fBase" type="number" step="0.01" class="'+inputCls+'" value="'+p.base+'"></div><div><label class="'+labelCls+'">Tarifa por km ($)</label><input id="fPerKm" type="number" step="0.01" class="'+inputCls+'" value="'+p.perKm+'"></div><div><label class="'+labelCls+'">Tarifa por minuto ($)</label><input id="fPerMin" type="number" step="0.01" class="'+inputCls+'" value="'+p.perMin+'"></div><div><label class="'+labelCls+'">Cuota de servicio y seguro ($)</label><input id="fFee" type="number" step="0.01" class="'+inputCls+'" value="'+p.serviceFee+'"></div><div><label class="'+labelCls+'">Descuento de bienvenida ($)</label><input id="fDiscount" type="number" step="0.01" class="'+inputCls+'" value="'+p.discount+'"></div><div><label class="'+labelCls+'">Redondeo ($ · 0 = sin redondeo)</label><input id="fRounding" type="number" step="1" class="'+inputCls+'" value="'+p.rounding+'"></div></div><div class="mt-3 space-y-2"><label class="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200"><input type="checkbox" id="fDiscountActive" class="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-800" '+(p.discountActive?'checked':'')+'> Aplicar descuento de bienvenida</label><label class="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200"><input type="checkbox" id="fRoundTrip" class="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-800" '+(p.roundTrip?'checked':'')+'> Ida y vuelta por defecto</label><label class="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200"><input type="checkbox" id="fIncludeFuel" class="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-800" '+(p.includeFuel?'checked':'')+'> Incluir combustible en el total (informativo)</label></div><h3 class="font-bold text-slate-900 dark:text-white mt-4 mb-2">Combustible ($/litro)</h3><div class="grid grid-cols-3 gap-2">'+['Magna','Premium','Diésel'].map(f=>'<div><label class="'+labelCls+'">'+f+'</label><input data-fuel="'+f+'" type="number" step="0.01" class="'+inputCls+'" value="'+p.fuelPrice[f]+'"></div>').join('')+'</div><div class="mt-3"><label class="'+labelCls+'">Combustible por defecto (se usa en el cálculo; no se muestra al cliente)</label><select id="fDefaultFuel" class="'+inputCls+'">'+['Magna','Premium','Diésel'].map(f=>'<option'+((p.defaultFuel||'Magna')===f?' selected':'')+'>'+f+'</option>').join('')+'</select></div><h3 class="font-bold text-slate-900 dark:text-white mt-4 mb-2">Rendimiento (km/l)</h3><div class="grid grid-cols-3 gap-2">'+['moto','auto','camioneta'].map(v=>'<div><label class="'+labelCls+'">'+v+'</label><input data-eff="'+v+'" type="number" step="0.1" class="'+inputCls+'" value="'+p.efficiency[v]+'"></div>').join('')+'</div><div class="mt-4"><button id="saveTarifas" class="rounded-xl bg-slate-900 dark:bg-white px-4 py-2.5 text-sm font-bold text-white dark:text-slate-900" type="button">Guardar tarifas</button></div>';
   if(tab==='mapas')return '<h3 class="font-bold text-slate-900 dark:text-white mb-3">Mapas y claves</h3><div class="rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 p-3 text-xs text-slate-700 dark:text-slate-200 mb-3">Las claves se guardan en Supabase (catalog_settings, id=1, data.cotizador) y como respaldo en este navegador. <b>Nunca quedan en el archivo.</b></div><p class="text-xs text-slate-500 dark:text-slate-400 mb-3">Desde septiembre de 2026 CARTO exige clave para sus mapas raster: sin clave el mapa sale con la marca "API KEY REQUIRED". Por eso el mapa público es OpenStreetMap por defecto. La clave CARTO se pide gratis en carto.com/basemaps/apikey; restríngela por dominio en el panel de CARTO. La clave CARTO para que la vean los visitantes debe estar guardada aquí (config), porque la Edge Function solo se la entrega a los admins.</p><div class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 p-3 mb-3"><h4 class="text-xs font-bold text-slate-900 dark:text-white mb-1">Estado de claves</h4><p class="text-xs text-slate-700 dark:text-slate-200">TomTom: <b>'+(c.cotizador.tomtomKey?'Sí':'No')+'</b> · CARTO: <b>'+(cartoKey()?'Sí':'No')+'</b> · Origen: <b>'+esc(keyOrigin())+'</b></p><div class="mt-2"><button id="testKeys" class="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200" type="button">Probar claves</button></div><p id="keyTestStatus" class="text-xs text-slate-500 dark:text-slate-400 mt-1"></p></div><div class="space-y-2.5"><div><label class="'+labelCls+'">Proveedor del mapa</label><select id="fMapProvider" class="'+inputCls+'"><option value="osm" '+(c.mapProvider!=='carto'?'selected':'')+'>OpenStreetMap (sin clave, recomendado)</option><option value="carto" '+(c.mapProvider==='carto'?'selected':'')+'>CARTO (requiere clave)</option></select><p id="cartoWarn" class="text-xs font-bold text-amber-700 dark:text-amber-400 mt-1">'+((c.mapProvider==='carto'&&!cartoKey())?'Falta la clave CARTO: pégala aquí o el mapa seguirá en OpenStreetMap.':'')+'</p></div><div><label class="'+labelCls+'">Clave TomTom (Search + Routing)</label><input id="fTomtom" type="password" class="'+inputCls+'" value="'+esc(c.cotizador.tomtomKey||'')+'" placeholder="Pega tu clave TomTom"><div class="mt-1.5"><button id="testTomtom" class="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200" type="button">Probar TomTom</button></div><p id="tomtomStatus" class="text-xs text-slate-500 dark:text-slate-400"></p></div><div><label class="'+labelCls+'">Clave CARTO (para que los visitantes vean CARTO)</label><input id="fCarto" type="password" class="'+inputCls+'" value="'+esc(c.cotizador.cartoKey||'')+'" placeholder="Clave pública CARTO"></div><div><label class="'+labelCls+'">Estilo de mapa CARTO (modo claro)</label><select id="fCartoStyle" class="'+inputCls+'"><option value="voyager" '+(c.cotizador.cartoStyle==='voyager'?'selected':'')+'>Voyager</option><option value="light_all" '+(c.cotizador.cartoStyle==='light_all'?'selected':'')+'>Claro (light_all)</option><option value="dark_all" '+(c.cotizador.cartoStyle==='dark_all'?'selected':'')+'>Oscuro (dark_all)</option></select><p class="text-xs text-slate-500 dark:text-slate-400 mt-1">En modo oscuro el mapa cambia automáticamente a dark_all.</p></div><button id="testCarto" class="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200" type="button">Probar CARTO</button><p id="cartoStatus" class="text-xs text-slate-500 dark:text-slate-400"></p><div><button id="saveMapas" class="rounded-xl bg-slate-900 dark:bg-white px-4 py-2.5 text-sm font-bold text-white dark:text-slate-900" type="button">Guardar claves y estilo</button></div></div>';
   if(tab==='conexion'){const conn=siteConnection();return '<h3 class="font-bold text-slate-900 dark:text-white mb-3">Conexión Supabase</h3><div class="rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 p-3 text-xs text-slate-700 dark:text-slate-200 mb-3">La URL y la anon key se guardan <b>solo</b> en localStorage (<code>cotizador.siteConnection</code>). La anon key es pública por diseño de Supabase. <b>Jamás pegues una service_role.</b></div><div class="space-y-2.5"><div><label class="'+labelCls+'">SUPABASE_URL</label><input id="fSbUrl" class="'+inputCls+'" value="'+esc(conn.SUPABASE_URL)+'" placeholder="https://tu-proyecto.supabase.co"></div><div><label class="'+labelCls+'">SUPABASE_ANON_KEY</label><input id="fSbKey" type="password" class="'+inputCls+'" value="'+esc(conn.SUPABASE_ANON_KEY)+'" placeholder="Clave pública (anon)"></div><div class="flex flex-wrap gap-2"><button id="saveConn" class="rounded-xl bg-slate-900 dark:bg-white px-4 py-2.5 text-sm font-bold text-white dark:text-slate-900" type="button">Conectar / Probar conexión</button><button id="disconnectConn" class="rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm font-bold text-slate-700 dark:text-slate-200" type="button">Desconectar</button></div><p id="connStatus" class="text-xs text-slate-500 dark:text-slate-400"></p><p id="syncInfo" class="text-xs text-slate-500 dark:text-slate-400"></p></div>';}
@@ -1593,6 +1805,7 @@ let pendingIconUrl=null;
 function bindAdminTab(tab){
   if(tab==='negocio'){
     pendingIconUrl=null;
+    initAdminDial();
     const showIconPreview=function(src){const pv=$('fIconPreview'); if(!pv)return; if(src){pv.src=src; pv.style.display='';}else{pv.removeAttribute('src'); pv.style.display='none';}};
     const fIconFile=$('fIconFile');
     if(fIconFile)fIconFile.onchange=()=>{
@@ -1620,7 +1833,11 @@ function bindAdminTab(tab){
     $('saveNegocio').onclick=async()=>{
       config.businessName=$('fBizName').value.trim()||config.businessName;
       config.tagline=$('fTagline').value.trim()||config.tagline;
-      config.whatsapp=$('fWhatsapp').value.replace(/\D/g,'');
+      const _bizLocal=(($('fWhatsapp').value||'').replace(/\D/g,'')||'').replace(/^0+/,'');
+      const _bizDial=(selectedAdminDialCode||'+52').replace('+','');
+      let _bizNum=_bizLocal;
+      if(_bizNum.indexOf(_bizDial)===0)_bizNum=_bizNum.slice(_bizDial.length);
+      config.whatsapp=_bizNum?_bizDial+_bizNum:'';
       config.social={facebook:$('fFb').value.trim(),instagram:$('fIg').value.trim(),website:$('fWeb').value.trim()};
       config.origin.address=$('fOrigin').value.trim()||config.origin.address;
       config.origin.lat=Number($('fLat').value)||config.origin.lat; config.origin.lng=Number($('fLng').value)||config.origin.lng;
@@ -1834,7 +2051,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
     const items=[...document.querySelectorAll('#destResults .result-item')];
     if(e.key==='ArrowDown'&&items.length){e.preventDefault();activeResult=Math.min(items.length-1,activeResult+1);items.forEach((el,i)=>el.classList.toggle('active',i===activeResult));}
     else if(e.key==='ArrowUp'&&items.length){e.preventDefault();activeResult=Math.max(0,activeResult-1);items.forEach((el,i)=>el.classList.toggle('active',i===activeResult));}
-    else if(e.key==='Enter'){e.preventDefault();if(activeResult>=0&&lastResults[activeResult]){const r=lastResults[activeResult];$('destResults').classList.remove('open');if(r.number)$('destNumber').value=r.number;setDestination(r.lat,r.lng,r.label);computeRoute();}else searchDestinations($('destInput').value);}
+    else if(e.key==='Enter'){e.preventDefault();if(activeResult>=0&&lastResults[activeResult]&&lastResults[activeResult].lat!=null){const r=lastResults[activeResult];$('destResults').classList.remove('open');if(r.number)$('destNumber').value=r.number;setDestination(r.lat,r.lng,r.label);computeRoute();}else searchDestinations($('destInput').value);}
     else if(e.key==='Escape'){$('destResults').classList.remove('open');}
   });
   document.addEventListener('click',e=>{
