@@ -1,30 +1,6 @@
 <!DOCTYPE html>
 <html lang="es-MX">
 <!-- COTIZADOR DE VIAJES (variante: mapa + ticket). Costos en Administración > Calculadora de viajes; claves TomTom/IA en Administración > Negocio.
-
-BASE ORIGINAL: ENTREGA DE MANIOBRAS
-1. Sube este archivo como index.html en tu hosting HTTPS.
-2. Administración > Negocio: confirma origen por GPS/mapa/coordenadas, WhatsApp,
-   banca, redes y precios de servicio/documentos. Productos: precios de papelería.
-3. Administración > Calculadora de viajes: vehículo, combustible, rendimiento,
-   tarifa/km, margen, redondeo y modalidad ida/vuelta; pulsa Usar esta tarifa.
-4. Administración > Negocio > CARTO: añade la clave pública/URL de tiles si tu
-   cuenta lo requiere. CARTO dibuja el mapa; Nominatim busca calles; OSRM calcula.
-5. El editor exige Supabase Auth y rol administrador; sin conexión queda bloqueado.
-   Para compartir configuración y operar Telegram, conecta un proyecto Supabase
-   EXCLUSIVO cambiando SUPABASE_URL y SUPABASE_ANON_KEY (clave pública) abajo.
-   Requiere el SQL original: catalog_settings, products, orders, receipts,
-   order_events; RPC is_catalog_admin y submit_order; Auth admin y políticas RLS.
-   Telegram conserva receipt-upload, telegram-webhook y telegram-admin.
-   No incluye una migración SQL ni despliega funciones; usa las de tu catálogo.
-6. submit_order debe recalcular precios desde products/config y no confiar en
-   importes del cliente. shipping.perKm contiene el equivalente con combustible
-   y retorno; NO volver a multiplicar la distancia por roundTrip en el servidor.
-   Revisa esta equivalencia con tu SQL antes de habilitar cobros reales.
-7. Sin conexión configurada, los cambios solo se guardan en este navegador;
-   el editor permanece bloqueado hasta conectar Supabase. Nunca pongas un token
-   de Telegram ni una clave service_role en este archivo.
--->
 <head>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-KPXFUJYqqjDzxeR3vvsWZTxNden5t2boNJcLKCGpPgo=' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com 'sha256-zQRSs9i+lVhaxO5xFWzxDbNdey67rlA23bIP6YsVEBk=' 'sha256-zdSVoAu/m5MzwW4+qWeOygcmS6byoMtXI5hfqNs5c/4=' 'sha256-gTbrPyoCtwg+6zgpeeqXTDE/H8MbSPrzvvTZKHZCLhw=' 'sha256-kfGmlRmb+AT8w77s7tU7Vrdj9QVLEpi58FBBaXgRsS8=' 'sha256-ec1hmOWYlQBmX1kKXVGbk6JHQiDtMCB7ZK3JABbtFlk=' 'sha256-4xGTTRFOvXHcOlLeVI/NhkxOUszO4IjhGDyKJHjN8WI='; worker-src 'self' blob: https://cdn.jsdelivr.net; connect-src https: wss: blob:; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https:; font-src 'self' data: https:; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'">
 <meta charset="UTF-8" />
@@ -462,8 +438,8 @@ function foodIconKeys(){
 ============================== */
 const CONNECTION_CONFIG=JSON.parse(document.getElementById('siteConnection').textContent);
 let savedConnection=null;try{savedConnection=JSON.parse(localStorage.getItem('maniobras.siteConnection')||'null')}catch{}
-const SUPABASE_URL='https://rtskwikdauqqatruwddp.supabase.co';
-const SUPABASE_ANON_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ0c2t3aWtkYXVxcWF0cnV3ZGRwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA5NTQ5MjIsImV4cCI6MjEwNjUzMDkyMn0.c6ynOA-HMpJTrQ8wRadYfy44pHDhmcwfvLH5jUh9hko';
+const SUPABASE_URL='https://aopvzyhuomyeomgcjaev.supabase.co';
+const SUPABASE_ANON_KEY='sb_publishable_rF7ViW8-zbo79RReoUR6RQ_QxfLSXDU';
 let supabaseClient=null,adminSession=null,cloudSyncTimer=null,cloudReady=false,supabaseConnectionState='idle',supabaseLastError='';
 function supabaseConfigured(){
   return /^https:\/\/.+\.supabase\.co$/i.test(SUPABASE_URL)
