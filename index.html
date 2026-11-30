@@ -83,7 +83,7 @@ tailwind.config = {
 .marker-b{width:30px;height:30px;background:#0f172a;color:#fff;border:2px solid #fff}
 .marker-b-wrap{position:relative}
 .marker-b-wrap::after{content:'';position:absolute;inset:-6px;border-radius:9999px;background:#0f172a;opacity:.25;animation:pulseRing 2.4s cubic-bezier(.4,0,.6,1) infinite;z-index:-1}
-.results-list{position:absolute;left:0;right:0;top:calc(100% + 4px);background:#fff;border:1px solid #e2e8f0;border-radius:12px;box-shadow:0 14px 30px rgba(0,0,0,.14);z-index:500;overflow:hidden;display:none;max-height:280px;overflow:auto}
+.results-list{position:absolute;left:0;right:0;top:calc(100% + 4px);background:#fff;border:1px solid #e2e8f0;border-radius:12px;box-shadow:0 14px 30px rgba(0,0,0,.14);z-index:30;overflow:hidden;display:none;max-height:280px;overflow:auto}
 .dark .results-list{background:#1e293b;border-color:#334155}
 .results-list.open{display:block}
 .result-item{padding:10px 12px;border-bottom:1px solid #f1f5f9;cursor:pointer;text-align:left;width:100%;background:transparent;border-left:0;border-right:0;border-top:0;color:#0f172a}
@@ -132,7 +132,7 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 </head>
 <body class="min-h-full font-sans text-slate-800 dark:text-slate-200 antialiased selection:bg-slate-900 selection:text-white bg-slate-50 dark:bg-slate-950">
 <!-- ============ HEADER ============ -->
-<header class="sticky top-0 z-40 border-b border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md">
+<header class="sticky top-0 z-50 border-b border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md">
 <div class="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-3 sm:px-6 lg:px-8">
 <div class="flex items-center gap-3 min-w-0">
 <a aria-label="Ir a Inicio" class="flex items-center gap-3 group" href="#">
@@ -157,7 +157,18 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 <svg id="sunIcon" class="h-4 w-4 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>
 <svg id="moonIcon" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
 </button>
-<button id="adminBtn" class="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 dark:bg-white px-3 py-1.5 text-xs font-bold text-white dark:text-slate-900 shadow-sm hover:bg-slate-800 dark:hover:bg-slate-200 transition" type="button">Admin / Iniciar sesión</button>
+<div id="authArea" class="relative flex items-center gap-2">
+<button id="adminBtn" class="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 dark:bg-white px-3 py-1.5 text-xs font-bold text-white dark:text-slate-900 shadow-sm hover:bg-slate-800 dark:hover:bg-slate-200 transition" type="button">Iniciar sesión</button>
+<div id="authedArea" class="hidden items-center gap-2">
+<button id="panelBtn" class="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 dark:bg-white px-3 py-1.5 text-xs font-bold text-white dark:text-slate-900 shadow-sm hover:bg-slate-800 dark:hover:bg-slate-200 transition" type="button">Panel</button>
+<button id="avatarBtn" aria-label="Menú de administrador" aria-haspopup="true" class="relative flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-sm" type="button"><img id="avatarImg" class="hidden h-8 w-8 rounded-full object-cover" alt="Foto de perfil del administrador"><span id="avatarInitial" class="text-xs font-black">A</span></button>
+<div id="avatarMenu" class="absolute right-0 top-11 z-50 hidden w-52 overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-floating">
+<button id="menuPanelBtn" class="flex w-full px-3.5 py-2.5 text-left text-sm font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800" type="button">Ver panel</button>
+<button id="menuAvatarBtn" class="flex w-full px-3.5 py-2.5 text-left text-sm font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800" type="button">Foto de perfil</button>
+<button id="menuLogoutBtn" class="flex w-full px-3.5 py-2.5 text-left text-sm font-semibold text-red-600 dark:text-red-400 hover:bg-slate-100 dark:hover:bg-slate-800" type="button">Cerrar sesión</button>
+</div>
+</div>
+</div>
 </div>
 </div>
 </header>
@@ -266,7 +277,7 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 <!-- Mapa real -->
 <div class="relative overflow-hidden rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 shadow-soft-card" style="height:420px">
 <div id="quoteMap" class="absolute inset-0 z-0" aria-label="Mapa de la ruta"></div>
-<div class="absolute left-4 top-4 z-[500] flex flex-col gap-1.5">
+<div class="absolute left-4 top-4 z-10 flex flex-col gap-1.5">
 <div class="flex flex-col overflow-hidden rounded-xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-md">
 <button id="zoomInBtn" aria-label="Acercar mapa" class="flex h-8 w-8 items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition" type="button"><svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><line x1="12" x2="12" y1="5" y2="19"></line><line x1="5" x2="19" y1="12" y2="12"></line></svg></button>
 <div class="h-[1px] w-full bg-slate-200 dark:bg-slate-700"></div>
@@ -278,7 +289,7 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 <button id="layersBtn" class="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 shadow-md hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Capas del mapa" type="button"><svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7l10-5z"></path><path d="m2 17 10 5 10-5"></path><path d="m2 12 10 5 10-5"></path></svg></button>
 <button id="fullscreenBtn" class="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 shadow-md hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Pantalla completa" type="button"><svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path></svg></button>
 </div>
-<div id="layersPanel" class="absolute right-4 top-4 z-[500] hidden w-72 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-2 shadow-md">
+<div id="layersPanel" class="absolute right-4 top-4 z-20 hidden w-72 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-2 shadow-md">
 <div class="px-2 pt-1 pb-1.5 text-xs font-bold text-slate-900 dark:text-white">Capas del mapa</div>
 <button data-base="osm" type="button" class="layer-opt flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">Calles (OpenStreetMap)<svg class="layer-check h-3.5 w-3.5 text-slate-900 dark:text-white" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"></path></svg></button>
 <button data-base="sat" type="button" class="layer-opt flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">Satélite (Esri)<svg class="layer-check h-3.5 w-3.5 text-slate-900 dark:text-white" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"></path></svg></button>
@@ -303,13 +314,13 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 </div>
 <p class="px-2 pb-1 text-[11px] text-slate-500 dark:text-slate-400">La base solo cambia la vista de esta sesión.</p>
 </div>
-<div class="absolute bottom-4 left-4 z-[500] flex flex-wrap items-center gap-2">
+<div class="absolute bottom-4 left-4 z-10 flex flex-wrap items-center gap-2">
 <div class="flex items-center gap-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-slate-900/95 px-3.5 py-2 text-xs shadow-md backdrop-blur">
 <div class="flex items-center gap-1 font-semibold text-slate-900 dark:text-white"><svg class="h-4 w-4 text-slate-700 dark:text-slate-300" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg><span id="mapBadge">4 min (~0.5 km)</span></div>
 <span class="text-slate-400 dark:text-slate-500">|</span><div class="text-slate-600 dark:text-slate-400" id="mapTraffic">Tráfico fluido en la zona</div>
 </div>
 </div>
-<div class="absolute bottom-2 right-2 z-[500] hidden rounded bg-white/80 dark:bg-slate-900/80 px-2 py-0.5 text-[10px] text-slate-500 dark:text-slate-400 backdrop-blur"><span class="font-medium text-slate-700 dark:text-slate-300">Leaflet</span> | © OpenStreetMap · <span id="mapSource">OpenStreetMap</span></div>
+<div class="absolute bottom-2 right-2 z-10 hidden rounded bg-white/80 dark:bg-slate-900/80 px-2 py-0.5 text-[10px] text-slate-500 dark:text-slate-400 backdrop-blur"><span class="font-medium text-slate-700 dark:text-slate-300">Leaflet</span> | © OpenStreetMap · <span id="mapSource">OpenStreetMap</span></div>
 </div>
 
 <!-- Detalles del trayecto -->
@@ -381,7 +392,7 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 </div>
 <div class="pt-3">
 <div class="flex flex-col gap-2 w-full">
-<button id="ticketBtn" class="group relative flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 dark:bg-white px-6 py-3.5 text-base font-bold text-white dark:text-slate-900 shadow-md hover:bg-slate-800 dark:hover:bg-slate-200 active:scale-[0.98] transition-all duration-200" type="button"><svg class="h-5 w-5 transition-transform group-hover:scale-110" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg><span>Generar ticket</span></button>
+<button id="ticketBtn" class="group relative flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 dark:bg-white px-6 py-3.5 text-base font-bold text-white dark:text-slate-900 shadow-md hover:bg-slate-800 dark:hover:bg-slate-200 active:scale-[0.98] transition-all duration-200" type="button"><span id="ticketBtnIcon" class="flex h-5 w-5 transition-transform group-hover:scale-110"><svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"></path><path d="M13 5v2m0 10v2m0-14v2"></path></svg></span><span>Generar ticket</span></button>
 <button id="previewBtn" class="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-4 py-2.5 text-xs font-bold text-slate-800 dark:text-slate-200 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700 hover:border-slate-400 active:scale-[0.98] transition-all" type="button"><svg class="h-4 w-4 text-slate-600 dark:text-slate-300" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg><span>Vista previa del ticket</span></button>
 </div>
 <p class="mt-2 text-center text-xs text-slate-500 dark:text-slate-400">Pago seguro con tarjeta, efectivo o billetera digital.</p>
@@ -395,7 +406,7 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 <svg class="absolute inset-0 h-full w-full object-cover opacity-60" fill="none" preserveAspectRatio="xMidYMid slice" viewBox="0 0 300 80"><path d="M 0,40 Q 80,10 150,45 T 300,30" stroke="#94a3b8" stroke-width="2"></path><path class="route-dash" d="M 40,65 C 100,60 140,25 250,30" fill="none" stroke="#0f172a" stroke-width="2.5"></path><circle cx="40" cy="65" fill="#0f172a" r="4"></circle><circle cx="250" cy="30" fill="#0f172a" r="4"></circle></svg>
 <div class="relative z-10 flex items-center gap-2 rounded-md bg-white/95 dark:bg-slate-900/95 px-2.5 py-1 shadow-sm border border-slate-200 dark:border-slate-700 backdrop-blur"><span class="flex h-2 w-2 rounded-full bg-emerald-500"></span><span class="text-[10px] font-bold text-slate-800 dark:text-slate-100 uppercase tracking-wide">Evidencia satelital lista</span></div>
 </div>
-<div class="flex items-center justify-between border-t border-slate-100 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-[11px]"><span id="evidenceGps" class="text-slate-500 dark:text-slate-400 font-mono">GPS: 19.1024° N, 104.3411° W</span><button id="viewProofBtn" class="font-bold text-slate-900 dark:text-white hover:underline flex items-center gap-1" type="button"><span>Ver comprobante</span><svg class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M5 12h14m-7-7 7 7-7 7"></path></svg></button></div>
+<div class="flex flex-nowrap items-center justify-between gap-2 border-t border-slate-100 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-[11px]"><span id="evidenceGps" class="whitespace-nowrap text-slate-500 dark:text-slate-400 font-mono">GPS: 19.1024° N, 104.3411° W</span><button id="viewProofBtn" class="whitespace-nowrap shrink-0 font-bold text-slate-900 dark:text-white hover:underline flex items-center gap-1" type="button"><span>Ver comprobante</span><svg class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M5 12h14m-7-7 7 7-7 7"></path></svg></button></div>
 </div>
 </div>
 </div>
@@ -412,7 +423,7 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 </aside>
 </div>
 </main>
-<footer class="pb-8 text-center text-xs text-slate-500 dark:text-slate-400">Movilidad Ejecutiva · Cotizador de Viajes v2.6 · Los precios se confirman en Admin.</footer>
+<footer class="pb-8 text-center text-xs text-slate-500 dark:text-slate-400">Movilidad Ejecutiva · Cotizador de Viajes v2.7 · Los precios se confirman en Admin.</footer>
 
 <!-- ============ MODAL TICKET ============ -->
 <div class="modal-back" id="ticketModal"><div class="w-full max-w-2xl rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-5 shadow-floating">
@@ -488,15 +499,18 @@ const DEFAULTS={
   mapProvider:'osm',
   cotizador:{tomtomKey:'', cartoKey:'', cartoStyle:'voyager'},
   map:{apiKey:''},
-  ticket:{showLogo:true,showQr:true,showMap:true,showBreakdown:true,showCustomer:true,showStops:true,showFolio:true,qrLink:'',logo:'',primary:'#0f172a',accent:'#059669',bg:'#ffffff',text:'#0f172a',font:'Inter',icon:'auto'},
+  ticket:{showLogo:true,showQr:true,showMap:true,showBreakdown:true,showCustomer:true,showStops:true,showFolio:true,qrLink:'',qrSource:'folio',logoAlign:'left',logo:'',primary:'#0f172a',accent:'#059669',bg:'#ffffff',text:'#0f172a',font:'Inter',icon:'ticket'},
   transit:{routeType:'fastest',avoidTolls:false,avoidMotorways:false},
-  overlays:{traffic:false,incidents:false}
+  overlays:{traffic:false,incidents:false},
+  updatedAt:0, adminAvatar:''
 };
-const LS_CFG='cotizador.config.v2', LS_CONN='cotizador.siteConnection', LS_HIST='cotizador.history.v2', LS_PIN='cotizador.localPin.v2', LS_THEME='cotizador.theme.v2', LS_FREQ='cotizador.frequent.v2';
+const LS_CFG='cotizador.config.v2', LS_CONN='cotizador.siteConnection', LS_HIST='cotizador.history.v2', LS_PIN='cotizador.localPin.v2', LS_THEME='cotizador.theme.v2', LS_FREQ='cotizador.frequent.v2', LS_AVATAR='cotizador.adminAvatar.v2';
 function loadLocal(){try{const c=JSON.parse(localStorage.getItem(LS_CFG)||'null');return c||null;}catch(e){return null;}}
 function deepMerge(base,over){const out=JSON.parse(JSON.stringify(base));if(!over)return out;for(const k of Object.keys(over)){if(over[k]&&typeof over[k]==='object'&&!Array.isArray(over[k])&&out[k]&&typeof out[k]==='object')Object.assign(out[k],over[k]);else out[k]=over[k];}return out;}
 let config=deepMerge(DEFAULTS,loadLocal());
-function saveLocal(){try{const c=edgeKeysActive?Object.assign({},config,{cotizador:Object.assign({},config.cotizador,{tomtomKey:storedKeys.tomtomKey||'',cartoKey:storedKeys.cartoKey||''})}):config;localStorage.setItem(LS_CFG,JSON.stringify(c));}catch(e){}}
+if(typeof config.updatedAt!=='number')config.updatedAt=0;
+try{const _av=localStorage.getItem(LS_AVATAR); if(_av&&!config.adminAvatar)config.adminAvatar=_av;}catch(e){}
+function saveLocal(preserveTs){try{if(!preserveTs)config.updatedAt=Date.now();const c=edgeKeysActive?Object.assign({},config,{cotizador:Object.assign({},config.cotizador,{tomtomKey:storedKeys.tomtomKey||'',cartoKey:storedKeys.cartoKey||''})}):config;localStorage.setItem(LS_CFG,JSON.stringify(c));}catch(e){}}
 function siteConnection(){try{const j=JSON.parse(document.getElementById('siteConnection').textContent||'{}');const ls=JSON.parse(localStorage.getItem(LS_CONN)||'null');return {SUPABASE_URL:(ls&&ls.SUPABASE_URL)||j.SUPABASE_URL||'', SUPABASE_ANON_KEY:(ls&&ls.SUPABASE_ANON_KEY)||j.SUPABASE_ANON_KEY||''};}catch(e){return {SUPABASE_URL:'',SUPABASE_ANON_KEY:''};}}
 
 /* ============ Tema oscuro ============ */
@@ -530,13 +544,40 @@ function initSupabase(){
   supa=null;return false;
 }
 function isConnected(){return !!supa;}
+/* v2.7: la copia remota SOLO manda si su updatedAt es mayor que el local.
+   Sin updatedAt remoto (o más viejo), el nombre, las tarifas y el resto de
+   la configuración local NO se pisan; solo se completan las claves de mapa
+   que falten en local. Así un guardado local reciente sobrevive al recargar. */
+let lastSyncInfo={source:'—',at:null,remoteTs:0,localTs:0};
+function syncInfoText(){const s=lastSyncInfo;const when=s.at?new Date(s.at).toLocaleString('es-MX'):'aún no sincronizado';return 'Última sincronización: '+when+' · Manda: '+s.source+'.';}
+function updateSyncInfo(){const el=$('syncInfo');if(el)el.textContent=syncInfoText();}
 async function syncFromSupabase(){
-  if(!supa)return;
+  if(!supa)return false;
   try{const {data,error}=await supa.from('catalog_settings').select('data').eq('id',1).maybeSingle();
-    if(error||!data||!data.data)return;
-    if(data.data.cotizador||data.data.map){config=deepMerge(config,{cotizador:data.data.cotizador||{},map:data.data.map||{}});saveLocal();}
-    if(data.data.cotizadorConfig){config=deepMerge(config,data.data.cotizadorConfig);saveLocal();}
-  }catch(e){}
+    if(error||!data||!data.data)return false;
+    const remote=data.data;
+    const cc=remote.cotizadorConfig||null;
+    const remoteTs=cc&&typeof cc.updatedAt==='number'?cc.updatedAt:0;
+    const localTs=typeof config.updatedAt==='number'?config.updatedAt:0;
+    lastSyncInfo={source:remoteTs>localTs?'Supabase':(cc?'Local (más reciente)':'Local (sin copia remota)'),at:Date.now(),remoteTs:remoteTs,localTs:localTs};
+    updateSyncInfo();
+    if(remote.cotizador||remote.map){
+      const rc=remote.cotizador||{}, rm=remote.map||{};
+      if(!config.cotizador.tomtomKey&&rc.tomtomKey)config.cotizador.tomtomKey=rc.tomtomKey;
+      if(!config.cotizador.cartoKey&&rc.cartoKey)config.cotizador.cartoKey=rc.cartoKey;
+      if(!config.map.apiKey&&rm.apiKey)config.map.apiKey=rm.apiKey;
+      if(!config.cotizador.cartoStyle&&rc.cartoStyle)config.cotizador.cartoStyle=rc.cartoStyle;
+    }
+    if(cc&&remoteTs>localTs){
+      config=deepMerge(config,cc);
+      config.updatedAt=remoteTs;
+      saveLocal(true);
+      updateSyncInfo();
+      return true;
+    }
+    if(cc||remote.cotizador||remote.map)saveLocal(true);
+    return false;
+  }catch(e){return false;}
 }
 /* Claves TomTom/CARTO desde la Edge Function 'cotizador-keys': SOLO en
    memoria de la sesión admin. Nunca se guardan en localStorage ni en
@@ -579,16 +620,30 @@ async function syncToSupabase(){
     const merged=Object.assign({},(cur&&cur.data)||{});
     merged.cotizador={tomtomKey:edgeKeysActive?storedKeys.tomtomKey||'':config.cotizador.tomtomKey||'',cartoKey:edgeKeysActive?storedKeys.cartoKey||'':config.cotizador.cartoKey||'',cartoStyle:config.cotizador.cartoStyle||'voyager'};
     merged.map={apiKey:edgeKeysActive?storedKeys.cartoKey||'':config.cotizador.cartoKey||config.map.apiKey||''};
-    merged.cotizadorConfig={businessName:config.businessName,tagline:config.tagline,whatsapp:config.whatsapp,social:config.social,origin:config.origin,pricing:config.pricing,mapProvider:config.mapProvider||'osm',businessIcon:config.businessIcon||'',ticket:config.ticket,transit:config.transit,overlays:config.overlays};
+    config.updatedAt=Date.now();
+    merged.cotizadorConfig={businessName:config.businessName,tagline:config.tagline,whatsapp:config.whatsapp,social:config.social,origin:config.origin,pricing:config.pricing,mapProvider:config.mapProvider||'osm',businessIcon:config.businessIcon||'',ticket:config.ticket,transit:config.transit,overlays:config.overlays,updatedAt:config.updatedAt,adminAvatar:config.adminAvatar||''};
     const {error}=await supa.from('catalog_settings').upsert({id:1,data:merged},{onConflict:'id'});
     return !error;
   }catch(e){return false;}
 }
 async function saveConfig(sync){
-  saveLocal(); applyConfigToUI(); if(sync!==false&&supa&&adminSession){const ok=await syncToSupabase(); if(ok) toast('Guardado en Supabase y en este navegador.','ok'); else toast('Guardado local. No se pudo sincronizar a Supabase.','');}
+  saveLocal(); lastSyncInfo={source:'Local (guardado ahora)',at:Date.now(),remoteTs:lastSyncInfo.remoteTs||0,localTs:config.updatedAt||0}; updateSyncInfo(); applyConfigToUI(); if(sync!==false&&supa&&adminSession){const ok=await syncToSupabase(); if(ok) toast('Guardado en Supabase y en este navegador.','ok'); else toast('Guardado local. No se pudo sincronizar a Supabase.','');}
   else toast('Guardado.','ok');
 }
+function adminInitial(){const em=adminSession&&adminSession.user&&adminSession.user.email;return (em?String(em).charAt(0):'A').toUpperCase();}
+function refreshAuthUI(){
+  const authed=!!(adminSession||localAdmin);
+  const ab=$('adminBtn'), aa=$('authedArea'), am=$('avatarMenu');
+  if(ab){ab.classList.toggle('hidden',authed); if(!authed)ab.textContent='Iniciar sesión';}
+  if(aa){aa.classList.toggle('hidden',!authed); aa.classList.toggle('flex',authed);}
+  if(!authed&&am)am.classList.add('hidden');
+  const img=$('avatarImg'), ini=$('avatarInitial');
+  const av=(config.adminAvatar||'').trim();
+  if(img&&ini){if(authed&&av){img.src=av; img.classList.remove('hidden'); ini.classList.add('hidden');}else{img.removeAttribute('src'); img.classList.add('hidden'); ini.classList.remove('hidden'); ini.textContent=adminInitial();}}
+}
 function refreshConnUI(){
+  if(typeof refreshAuthUI==='function')refreshAuthUI();
+  updateSyncInfo();
   const on=isConnected();
   const pill=$('connPill');
   if(pill)pill.textContent=on?'Conectado a Supabase':'Sin conexión (local)';
@@ -1018,8 +1073,8 @@ function drawRoute(geo,km,min,source){
     try{map.fitBounds(routeLayer.getBounds(),{padding:[28,28]});}catch(e){}
   }
   updateMapSourceText();
-  updateFare();
   updateEtaUI();
+  updateFare();
 }
 
 /* ============ Tarifas v2 ============ */
@@ -1040,6 +1095,7 @@ function computePricing(km,min){
   return {distance,minutes,kmCost,minCost,fuelCost,liters,discount,total,vehicle,fuel};
 }
 function updateFare(){
+  updateEtaUI();
   const p=config.pricing;
   const km=routeKm||0.5, min=routeMin||4;
   const r=computePricing(km,min);
@@ -1195,10 +1251,11 @@ async function captureMapImage(){
   }catch(e){}
   return ticketMapImg;
 }
-async function renderTicket(){
-  const q=currentQuote; if(!q)return;
-  $('pdfBtn').disabled=false; $('jpegBtn').disabled=false; $('waBtn').disabled=false;
-  const tk=ticketCfg(); const font=ticketFontStack(tk.font);
+/* v2.7: el HTML del ticket vive aquí y lo usan tanto el ticket real
+   (renderTicket) como la vista previa en vivo del editor (Admin > Ticket),
+   para que la previa sea exactamente el mismo diseño. */
+function ticketHtml(q,tk){
+  tk=tk||ticketCfg(); const font=ticketFontStack(tk.font);
   const rowsAll=[['Tarifa base',money(q.breakdown.base)],['Distancia ('+q.km.toFixed(2)+' km × '+money(q.breakdown.perKm)+')',money(q.breakdown.kmCost)],['Tiempo de trayecto ('+Math.round(q.minutes)+' min × '+money(q.breakdown.perMin)+')',money(q.breakdown.minCost)],['Cuota de servicio y seguro',money(q.breakdown.serviceFee)]];
   if(q.breakdown.fuelCost>0)rowsAll.push(['Combustible ('+q.breakdown.liters.toFixed(2)+' l)',money(q.breakdown.fuelCost)]);
   if(q.breakdown.discount>0)rowsAll.push(['Descuento de bienvenida','-'+money(q.breakdown.discount)]);
@@ -1208,13 +1265,17 @@ async function renderTicket(){
   const qrUrl=tk.showQr?qrUrlFor(q):'';
   const eta=q.etaText||etaText();
   const lab='<b class="font-semibold" style="color:'+esc(tk.accent)+'">';
-  $('ticketPreview').innerHTML='<div class="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700" style="font-family:'+font+'">'
-    +'<div class="flex justify-between gap-3 flex-wrap text-white p-4" style="background:'+esc(tk.primary)+'"><div class="flex items-center gap-3">'
-    +(logoUrl?'<img src="'+esc(logoUrl)+'" alt="Logo" class="h-10 w-10 rounded-lg object-cover bg-white" onerror="this.remove()">':'')
-    +'<span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/15 text-white">'+ticketIconSvg(tk.icon,'h-5 w-5')+'</span>'
-    +'<div><h3 class="font-extrabold" style="color:#fff">'+esc(config.businessName)+'</h3><div class="text-xs opacity-80">Cotizador de viajes · Ticket</div></div></div>'
-    +(tk.showFolio?'<div class="text-right"><b>'+esc(q.folio)+'</b><div class="text-xs opacity-80">'+esc(q.dateText)+'</div></div>':'')
-    +'</div>'
+  const align=tk.logoAlign||'left';
+  const logoImg=logoUrl?'<img src="'+esc(logoUrl)+'" alt="Logo" class="h-10 w-10 rounded-lg object-cover bg-white" onerror="this.remove()">':'';
+  const iconSpan='<span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/15 text-white">'+ticketIconSvg(tk.icon,'h-5 w-5')+'</span>';
+  const titleBlock='<div><h3 class="font-extrabold" style="color:#fff">'+esc(config.businessName)+'</h3><div class="text-xs opacity-80">Cotizador de viajes · Ticket</div></div>';
+  const folioBlock=tk.showFolio?'<div class="text-right"><b>'+esc(q.folio)+'</b><div class="text-xs opacity-80">'+esc(q.dateText)+'</div></div>':'';
+  let headInner, headCls;
+  if(align==='center'){headInner='<div class="flex flex-col items-center gap-2 text-center">'+logoImg+iconSpan+titleBlock+'</div>'+(tk.showFolio?'<div class="text-center"><b>'+esc(q.folio)+'</b><div class="text-xs opacity-80">'+esc(q.dateText)+'</div></div>':'');headCls='flex flex-col items-center gap-2 text-white p-4';}
+  else if(align==='right'){headInner='<div class="flex items-center gap-3 text-right">'+titleBlock+iconSpan+logoImg+'</div>'+folioBlock.replace('text-right','text-left');headCls='flex justify-between gap-3 flex-wrap flex-row-reverse text-white p-4';}
+  else {headInner='<div class="flex items-center gap-3">'+logoImg+iconSpan+titleBlock+'</div>'+folioBlock;headCls='flex justify-between gap-3 flex-wrap text-white p-4';}
+  return '<div class="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700" style="font-family:'+font+'">'
+    +'<div class="'+headCls+'" style="background:'+esc(tk.primary)+'">'+headInner+'</div>'
     +'<div class="p-4" style="background:'+esc(tk.bg)+';color:'+esc(tk.text)+'"><div class="grid grid-cols-[110px_1fr] gap-x-2 gap-y-1 text-[13px]">'
     +(tk.showCustomer?lab+'Cliente</b><span>'+esc(q.customer.name||'—')+(q.customer.phone?' · '+esc(q.customer.phone):'')+'</span>':'')
     +lab+'Origen</b><span>'+esc(q.origin.address)+'</span>'+lab+'Destino</b><span>'+esc(q.destination.address)+(q.destination.number?' #'+esc(q.destination.number):'')+(q.destination.references?' · '+esc(q.destination.references):'')+'</span>'
@@ -1226,6 +1287,12 @@ async function renderTicket(){
     +'<table class="w-full mt-3 text-sm"><tbody>'+rows.map(r=>'<tr class="border-b border-slate-100 dark:border-slate-800"><td class="py-2">'+esc(r[0])+'</td><td class="py-2 text-right font-mono font-semibold">'+esc(r[1])+'</td></tr>').join('')+'</tbody></table>'
     +(qrUrl?'<div class="mt-3 flex items-center gap-3"><img id="ticketQrImg" src="'+esc(qrUrl)+'" alt="Código QR del ticket" class="h-[90px] w-[90px] shrink-0 rounded-lg border border-slate-200 bg-white"><span class="text-xs">Escanea el QR para abrir el enlace del ticket o verificar el folio '+esc(q.folio)+'.</span></div>':'')
     +'</div></div>';
+}
+async function renderTicket(){
+  const q=currentQuote; if(!q)return;
+  $('pdfBtn').disabled=false; $('jpegBtn').disabled=false; $('waBtn').disabled=false;
+  const tk=ticketCfg();
+  $('ticketPreview').innerHTML=ticketHtml(q,tk);
   if(tk.showMap){
     const img=await captureMapImage();
     const el=$('ticketMapImg'); if(el&&img)el.src=img;
@@ -1239,11 +1306,28 @@ async function ticketCanvas(){
   const c=document.createElement('canvas'); c.width=900; c.height=1260; const x=c.getContext('2d');
   x.fillStyle=tk.bg; x.fillRect(0,0,900,1260);
   x.fillStyle=tk.primary; x.fillRect(0,0,900,110);
-  let nameX=30;
-  if(tk.showLogo){const lu=tk.logo||config.businessIcon||''; if(lu){const lim=await loadImg(lu); if(lim){try{x.drawImage(lim,30,25,60,60); nameX=105;}catch(e){}}}}
-  x.fillStyle='#fff'; x.font='bold 30px '+font; x.fillText(config.businessName,nameX,48);
-  x.font='16px '+font; x.fillText('Cotizador de viajes · Ticket',nameX,80);
-  if(tk.showFolio){x.textAlign='right'; x.font='bold 20px '+font; x.fillText(q.folio,870,48); x.font='15px '+font; x.fillText(q.dateText,870,80); x.textAlign='left';}
+  const _al=tk.logoAlign||'left';
+  const _lu=tk.showLogo?(tk.logo||config.businessIcon||''):'';
+  let _lim=null; if(_lu)_lim=await loadImg(_lu);
+  x.fillStyle='#fff';
+  if(_al==='center'){
+    x.font='bold 30px '+font; const _nw=x.measureText(config.businessName).width;
+    let _nx=450;
+    if(_lim){const _tw=_nw+72; const _bx=450-_tw/2; _nx=_bx+72; try{x.drawImage(_lim,_bx,25,60,60);}catch(e){}}
+    x.textAlign='left'; x.fillText(config.businessName,_nx,48);
+    x.font='16px '+font; x.fillText('Cotizador de viajes · Ticket',_nx,80);
+    if(tk.showFolio){x.textAlign='center'; x.font='bold 15px '+font; x.fillText(q.folio+' · '+q.dateText,450,104); x.textAlign='left';}
+  } else if(_al==='right'){
+    if(_lim){try{x.drawImage(_lim,810,25,60,60);}catch(e){}}
+    x.textAlign='right'; x.font='bold 30px '+font; x.fillText(config.businessName,_lim?795:870,48); x.font='16px '+font; x.fillText('Cotizador de viajes · Ticket',_lim?795:870,80);
+    if(tk.showFolio){x.textAlign='left'; x.font='bold 20px '+font; x.fillText(q.folio,30,48); x.font='15px '+font; x.fillText(q.dateText,30,80);}
+    x.textAlign='left';
+  } else {
+    let nameX=30; if(_lim){try{x.drawImage(_lim,30,25,60,60); nameX=105;}catch(e){}}
+    x.font='bold 30px '+font; x.fillText(config.businessName,nameX,48);
+    x.font='16px '+font; x.fillText('Cotizador de viajes · Ticket',nameX,80);
+    if(tk.showFolio){x.textAlign='right'; x.font='bold 20px '+font; x.fillText(q.folio,870,48); x.font='15px '+font; x.fillText(q.dateText,870,80); x.textAlign='left';}
+  }
   let y=150; x.font='16px '+font;
   const line=(k,v)=>{x.fillStyle='#6b7280';x.fillText(k,30,y);x.fillStyle=tk.text;x.fillText(String(v).slice(0,78),200,y);y+=28;};
   if(tk.showCustomer)line('Cliente:',(q.customer.name||'—')+(q.customer.phone?' · '+q.customer.phone:''));
@@ -1272,16 +1356,23 @@ async function downloadPdf(){
   const _td=ticketCfg(); const _pr=hexToRgb(_td.primary);
   doc.setFont(_td.font==='Serif'?'times':_td.font==='Mono'?'courier':'helvetica');
   doc.setFillColor(_pr[0],_pr[1],_pr[2]); doc.rect(0,0,595,70,'F');
-  doc.setTextColor(255,255,255); doc.setFontSize(17); doc.text(config.businessName,36,32);
-  doc.setFontSize(10); doc.text('Cotizador de viajes · Ticket',36,52);
-  doc.setFontSize(12); doc.text(q.folio,559,32,{align:'right'}); doc.setFontSize(9); doc.text(q.dateText,559,52,{align:'right'});
+  doc.setTextColor(255,255,255);
+  const _al2=_td.logoAlign||'left';
+  const _lu2=_td.showLogo?(_td.logo||config.businessIcon||''):'';
+  let _lim2=null; if(_lu2)_lim2=await loadImg(_lu2);
+  const _addLogo2=(xx)=>{if(!_lim2)return; try{const _fmt=String(_lu2).indexOf('image/png')>=0||/\.png/i.test(_lu2)?'PNG':'JPEG'; doc.addImage(_lim2,_fmt,xx,15,40,40);}catch(e){}};
+  if(_al2==='center'){_addLogo2(277.5); doc.setFontSize(17); doc.text(config.businessName,297.5,32,{align:'center'}); doc.setFontSize(10); doc.text('Cotizador de viajes · Ticket',297.5,52,{align:'center'}); if(_td.showFolio){doc.setFontSize(9); doc.text(q.folio+' · '+q.dateText,297.5,64,{align:'center'});}}
+  else if(_al2==='right'){_addLogo2(519); const _rx=_lim2?505:559; doc.setFontSize(17); doc.text(config.businessName,_rx,32,{align:'right'}); doc.setFontSize(10); doc.text('Cotizador de viajes · Ticket',_rx,52,{align:'right'}); if(_td.showFolio){doc.setFontSize(12); doc.text(q.folio,36,32); doc.setFontSize(9); doc.text(q.dateText,36,52);}}
+  else {let _nx2=36; if(_lim2){_addLogo2(36); _nx2=86;} doc.setFontSize(17); doc.text(config.businessName,_nx2,32); doc.setFontSize(10); doc.text('Cotizador de viajes · Ticket',_nx2,52); if(_td.showFolio){doc.setFontSize(12); doc.text(q.folio,559,32,{align:'right'}); doc.setFontSize(9); doc.text(q.dateText,559,52,{align:'right'});}}
   doc.setTextColor(35,35,35); let y=95; doc.setFontSize(10);
-  const lines=[['Cliente',(q.customer.name||'—')+(q.customer.phone?' · '+q.customer.phone:'')],['Origen',q.origin.address],['Destino',q.destination.address+(q.destination.number?' #'+q.destination.number:'')]];
-  (q.stops||[]).forEach((s,i)=>lines.push(['Parada '+(i+1),s.address]));
+  const lines=[];
+  if(_td.showCustomer)lines.push(['Cliente',(q.customer.name||'—')+(q.customer.phone?' · '+q.customer.phone:'')]);
+  lines.push(['Origen',q.origin.address],['Destino',q.destination.address+(q.destination.number?' #'+q.destination.number:'')]);
+  if(_td.showStops)(q.stops||[]).forEach((s,i)=>lines.push(['Parada '+(i+1),s.address]));
   lines.push(['Distancia',q.km.toFixed(2)+' km · '+Math.round(q.minutes)+' min · '+q.routeSource],['Vehículo',q.vehicle]);
   const _eta=q.etaText||etaText(); if(_eta)lines.push(['Llegada',_eta]);
   lines.forEach(l=>{doc.text(l[0]+':',36,y); doc.text(doc.splitTextToSize(l[1],420),110,y); y+=26;});
-  if(ticketMapImg){try{doc.addImage(ticketMapImg,'JPEG',36,y,523,200); y+=215;}catch(e){}}
+  if(_td.showMap&&ticketMapImg){try{doc.addImage(ticketMapImg,'JPEG',36,y,523,200); y+=215;}catch(e){}}
   const rows=[['Tarifa base',money(q.breakdown.base)],['Distancia',money(q.breakdown.kmCost)],['Tiempo de trayecto',money(q.breakdown.minCost)],['Cuota de servicio y seguro',money(q.breakdown.serviceFee)]];
   if(q.breakdown.fuelCost>0)rows.push(['Combustible ('+q.breakdown.liters.toFixed(2)+' l)',money(q.breakdown.fuelCost)]);
   if(q.breakdown.discount>0)rows.push(['Descuento de bienvenida','-'+money(q.breakdown.discount)]);
@@ -1350,8 +1441,14 @@ function renderSocial(){
   const igSvg='<svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24"><rect height="20" rx="5" ry="5" width="20" x="2" y="2"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"></line></svg>';
   const waSvg='<svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>';
   const webSvg='<svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="2" x2="22" y1="12" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>';
-  const card=(label,href,svg,ok)=>'<div class="flex items-center gap-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-left"><span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-100">'+svg+'</span><span class="min-w-0 flex-1"><span class="block text-xs font-bold text-slate-900 dark:text-white">'+label+'</span><span class="block text-[11px] font-semibold '+(ok?'text-emerald-700 dark:text-emerald-400':'text-slate-500 dark:text-slate-400')+'">'+(ok?'Configurado':'Sin configurar')+'</span></span>'+(href?'<a href="'+esc(href)+'" target="_blank" rel="noopener" class="shrink-0 rounded-lg bg-slate-900 dark:bg-white px-2.5 py-1.5 text-[11px] font-bold text-white dark:text-slate-900">Abrir</a>':'<button type="button" onclick="openAdminTab(\'negocio\')" class="shrink-0 rounded-lg border border-slate-300 dark:border-slate-600 px-2.5 py-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-200">Configurar</button>')+'</div>';
-  $('socialRow').innerHTML=card('WhatsApp',wa?'https://wa.me/'+wa:'',waSvg,!!wa)+card('Facebook',s.facebook||'',fbSvg,!!s.facebook)+card('Instagram',s.instagram||'',igSvg,!!s.instagram)+card('Sitio web',s.website||'',webSvg,!!s.website);
+  const channels=[];
+  if(wa)channels.push({label:'WhatsApp',href:'https://wa.me/'+wa,svg:waSvg});
+  if(s.facebook)channels.push({label:'Facebook',href:s.facebook,svg:fbSvg});
+  if(s.instagram)channels.push({label:'Instagram',href:s.instagram,svg:igSvg});
+  if(s.website)channels.push({label:'Sitio web',href:s.website,svg:webSvg});
+  const row=$('socialRow'); if(!row)return;
+  if(!channels.length){row.innerHTML='<p class="text-xs text-slate-500 dark:text-slate-400">Canales de atención próximamente</p>';}
+  else row.innerHTML=channels.map(ch=>'<div class="flex items-center gap-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-left"><span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-100">'+ch.svg+'</span><span class="min-w-0 flex-1 truncate text-xs font-bold text-slate-900 dark:text-white">'+esc(ch.label)+'</span><a href="'+esc(ch.href)+'" target="_blank" rel="noopener" class="shrink-0 whitespace-nowrap rounded-lg bg-slate-900 dark:bg-white px-2.5 py-1.5 text-[11px] font-bold text-white dark:text-slate-900">Abrir</a></div>').join('');
   const hc=$('helpContact');
   if(hc)hc.innerHTML=wa?'<b class="text-slate-900 dark:text-white">WhatsApp del negocio:</b> <a class="font-bold text-emerald-700 dark:text-emerald-400 hover:underline" href="https://wa.me/'+wa+'" target="_blank" rel="noopener">Abrir chat de WhatsApp</a>':'<b class="text-slate-900 dark:text-white">WhatsApp del negocio:</b> aún sin configurar (Admin &gt; Negocio).';
 }
@@ -1362,12 +1459,12 @@ function renderSocial(){
 'use strict';
 
 /* ============ v2.6: diseño del ticket, ladas, ETA y capas ============ */
-const DEFAULT_TICKET={showLogo:true,showQr:true,showMap:true,showBreakdown:true,showCustomer:true,showStops:true,showFolio:true,qrLink:'',logo:'',primary:'#0f172a',accent:'#059669',bg:'#ffffff',text:'#0f172a',font:'Inter',icon:'auto'};
+const DEFAULT_TICKET={showLogo:true,showQr:true,showMap:true,showBreakdown:true,showCustomer:true,showStops:true,showFolio:true,qrLink:'',qrSource:'folio',logoAlign:'left',logo:'',primary:'#0f172a',accent:'#059669',bg:'#ffffff',text:'#0f172a',font:'Inter',icon:'ticket'};
 const LS_DIAL='cotizador.dialCode.v2';
 let selectedDialCode='+52'; try{selectedDialCode=localStorage.getItem(LS_DIAL)||'+52';}catch(e){}
 let routeEta=null, trafficDelayMin=0, trafficLive=false;
 let trafficLayer=null, incidentsLayer=null, accuracyCircle=null, preciseMarker=null;
-function ticketCfg(){return Object.assign({},DEFAULT_TICKET,config.ticket||{});}
+function ticketCfg(){const base=Object.assign({},DEFAULT_TICKET,config.ticket||{});if(config.ticket&&!('qrSource' in config.ticket)&&config.ticket.qrLink)base.qrSource='custom';if(!base.qrSource)base.qrSource='folio';if(!base.logoAlign)base.logoAlign='left';if(!base.icon)base.icon='ticket';return base;}
 function ticketFontStack(f){if(f==='Serif')return 'Georgia, "Times New Roman", serif'; if(f==='Mono')return '"JetBrains Mono", Menlo, monospace'; if(f==='Sistema')return 'system-ui, -apple-system, "Segoe UI", sans-serif'; return 'Inter, system-ui, sans-serif';}
 function hexToRgb(h){const s=String(h||'#0f172a').replace('#','');const v=s.length===3?s.split('').map(c=>c+c).join(''):s;const n=parseInt(v,16);if(isNaN(n))return [15,23,42];return [(n>>16)&255,(n>>8)&255,n&255];}
 function loadImg(url){return new Promise(res=>{const im=new Image();im.crossOrigin='anonymous';let done=false;const fin=v=>{if(!done){done=true;res(v);}};im.onload=()=>fin(im);im.onerror=()=>fin(null);im.src=url;setTimeout(()=>fin(null),5000);});}
@@ -1381,12 +1478,25 @@ ticket:'<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 
 phone:'<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"></path>',
 star:'<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>'};
 const TICKET_ICON_NAMES={auto:'Auto',pin:'Pin',clock:'Reloj',shield:'Escudo',route:'Ruta',ticket:'Ticket',phone:'Teléfono',star:'Estrella'};
-function ticketIconSvg(name,cls){const inner=TICKET_ICONS[name]||TICKET_ICONS.auto;return '<svg class="'+(cls||'h-5 w-5')+'" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">'+inner+'</svg>';}
-function qrDataFor(q){const tk=ticketCfg();if((tk.qrLink||'').trim())return tk.qrLink.trim();return 'Folio '+q.folio+' · Total '+money(q.total)+' · WhatsApp '+(config.whatsapp||'');}
+function ticketIconSvg(name,cls){const inner=TICKET_ICONS[name]||TICKET_ICONS.ticket;return '<svg class="'+(cls||'h-5 w-5')+'" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">'+inner+'</svg>';}
+function qrDataFor(q){const tk=ticketCfg();const folio='Folio '+q.folio+' · Total '+money(q.total)+' · WhatsApp '+(config.whatsapp||'');const src=tk.qrSource||'folio';
+  if(src==='whatsapp'){const w=(config.whatsapp||'').replace(/\D/g,'');return w?'https://wa.me/'+w:folio;}
+  if(src==='facebook')return (config.social&&config.social.facebook)||folio;
+  if(src==='instagram')return (config.social&&config.social.instagram)||folio;
+  if(src==='website')return (config.social&&config.social.website)||folio;
+  if(src==='custom'){const u=(tk.qrLink||'').trim();return u||folio;}
+  return folio;}
+function qrSourceHint(tk0){const tk=tk0||ticketCfg();const src=tk.qrSource||'folio';const noCfg='sin configurar en Admin > Negocio — el QR usará el folio por defecto.';
+  if(src==='folio')return 'El QR codificará el folio y el total.';
+  if(src==='whatsapp'){const w=(config.whatsapp||'').replace(/\D/g,'');return w?'Usará: https://wa.me/'+w:'WhatsApp '+noCfg;}
+  if(src==='facebook')return (config.social&&config.social.facebook)?'Usará: '+config.social.facebook:'Facebook '+noCfg;
+  if(src==='instagram')return (config.social&&config.social.instagram)?'Usará: '+config.social.instagram:'Instagram '+noCfg;
+  if(src==='website')return (config.social&&config.social.website)?'Usará: '+config.social.website:'Sitio web '+noCfg;
+  return 'Escribe el enlace personalizado abajo.';}
 function qrUrlFor(q){return 'https://api.qrserver.com/v1/create-qr-code/?size=180x180&data='+encodeURIComponent(qrDataFor(q));}
 function fmtTime(d){return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');}
 function etaText(){if(!routeEta)return '';const min=Math.max(0,Math.round((routeEta.getTime()-Date.now())/60000));let s='Llegada '+fmtTime(routeEta)+' ('+min+' min)';if(trafficLive)s+=trafficDelayMin>0?' · +'+trafficDelayMin+' min por tráfico':' · sin retraso por tráfico';else s+=' · sin tráfico en vivo';return s;}
-function updateEtaUI(){const fv=$('fareEtaVal');if(fv)fv.textContent=routeEta?fmtTime(routeEta):'—';const fn=$('fareEtaNote');if(fn)fn.textContent=routeEta?(trafficLive?(trafficDelayMin>0?'+'+trafficDelayMin+' min por tráfico':'sin retraso por tráfico'):'sin tráfico en vivo'):'Calcula la ruta para ver tu llegada.';const chip=$('etaChipText');if(chip)chip.textContent=routeEta?('Llega '+fmtTime(routeEta)+' · '+Math.round(routeMin||0)+' min'+(trafficLive&&trafficDelayMin>0?' · +'+trafficDelayMin+' min por tráfico':'')):'3 - 5 min';const mb=$('mapBadge');if(mb&&routeKm)mb.textContent=Math.round(routeMin||0)+' min (~'+(routeKm||0).toFixed(1)+' km)'+(routeEta?' · llega '+fmtTime(routeEta):'');const mt=$('mapTraffic');if(mt)mt.textContent=trafficLive?(trafficDelayMin>0?'Tráfico en vivo: +'+trafficDelayMin+' min de retraso':'Tráfico en vivo: sin retraso'):'Tráfico fluido en la zona';}
+function updateEtaUI(){const fv=$('fareEtaVal');if(fv)fv.textContent=routeEta?fmtTime(routeEta):'—';const fn=$('fareEtaNote');if(fn)fn.textContent=routeEta?(trafficLive?(trafficDelayMin>0?'+'+trafficDelayMin+' min por tráfico':'sin retraso por tráfico'):'sin tráfico en vivo'):'Calcula la ruta para ver tu llegada.';const _em=routeEta?Math.max(0,Math.round((routeEta.getTime()-Date.now())/60000)):0;const chip=$('etaChipText');if(chip)chip.textContent=routeEta?('Llega '+fmtTime(routeEta)+' · '+_em+' min'+(trafficLive&&trafficDelayMin>0?' · +'+trafficDelayMin+' min por tráfico':'')):'3 - 5 min';const mb=$('mapBadge');if(mb&&routeKm)mb.textContent=Math.round(routeMin||0)+' min (~'+(routeKm||0).toFixed(1)+' km)'+(routeEta?' · llega '+fmtTime(routeEta):'');const mt=$('mapTraffic');if(mt)mt.textContent=trafficLive?(trafficDelayMin>0?'Tráfico en vivo: +'+trafficDelayMin+' min de retraso':'Tráfico en vivo: sin retraso'):'Tráfico fluido en la zona';}
 function updateMapSourceText(){const el=$('mapSource');if(!el)return;let s=tileProviderName()+' · '+(routeSource||'—');if(config.overlays&&config.overlays.traffic)s+=' · Tráfico';if(config.overlays&&config.overlays.incidents)s+=' · Incidentes';if(trafficLive)s+=' · Tráfico en vivo';el.textContent=s;}
 function syncOverlayLayers(){if(!map||!window.L)return;const key=(config.cotizador.tomtomKey||'').trim();if(trafficLayer){try{map.removeLayer(trafficLayer);}catch(e){}trafficLayer=null;}if(config.overlays&&config.overlays.traffic&&key){trafficLayer=L.tileLayer('https://api.tomtom.com/traffic/map/4/tile/flow/relative/{z}/{x}/{y}.png?key='+encodeURIComponent(key),{maxZoom:19,opacity:0.75}).addTo(map);}if(incidentsLayer){try{map.removeLayer(incidentsLayer);}catch(e){}incidentsLayer=null;}if(config.overlays&&config.overlays.incidents&&key){incidentsLayer=L.tileLayer('https://api.tomtom.com/traffic/map/4/tile/incidents/s3/{z}/{x}/{y}.png?key='+encodeURIComponent(key),{maxZoom:19,opacity:0.9}).addTo(map);}}
 function usePreciseLocation(){if(!navigator.geolocation){toast('Tu navegador no permite GPS.','error');return;}navigator.geolocation.getCurrentPosition(p=>{const lat=p.coords.latitude,lng=p.coords.longitude,acc=Math.round(p.coords.accuracy||0);const info=$('preciseInfo');if(info)info.textContent='Ubicación precisa: '+lat.toFixed(5)+', '+lng.toFixed(5)+' · precisión ±'+acc+' m';if(map&&window.L){if(accuracyCircle){try{map.removeLayer(accuracyCircle);}catch(e){}}if(preciseMarker){try{map.removeLayer(preciseMarker);}catch(e){}}accuracyCircle=L.circle([lat,lng],{radius:Math.max(acc,10),color:'#0f172a',weight:2,fillOpacity:0.08}).addTo(map);preciseMarker=L.marker([lat,lng],{icon:markerA(),title:'Mi ubicación precisa'}).addTo(map);map.setView([lat,lng],16);}setOrigin(lat,lng,null);reverseGeocode(lat,lng,'origin');if(destPoint)computeRoute();toast('Ubicación precisa: ±'+acc+' m.','ok');},()=>toast('No se pudo obtener tu ubicación precisa.','error'),{enableHighAccuracy:true,timeout:10000,maximumAge:0});}
@@ -1395,7 +1505,7 @@ function validPhoneFor(dial,digits){if(dial==='+52'||dial==='+1')return /^\d{10}
 function renderDialOptions(filter){const box=$('dialOptions');if(!box)return;const q=norm(filter||'');const list=DIAL_CODES.filter(x=>!q||norm(x.c).includes(q)||x.d.replace('+','').includes(q.replace('+','')));box.innerHTML=list.length?list.map(x=>'<button type="button" class="dial-item" data-dial="'+x.d+'" data-country="'+esc(x.c)+'"><b>'+esc(x.c)+'</b><span>'+esc(x.d)+'</span></button>').join(''):'<p class="px-3 py-2 text-sm text-slate-500 dark:text-slate-400">Sin resultados para esa búsqueda.</p>';box.querySelectorAll('[data-dial]').forEach(b=>{b.onclick=()=>{selectedDialCode=b.dataset.dial;try{localStorage.setItem(LS_DIAL,selectedDialCode);}catch(e){}const lbl=$('dialBtnLabel');if(lbl)lbl.textContent=selectedDialCode;const dl=$('dialList');if(dl)dl.classList.add('hidden');const db=$('dialBtn');if(db)db.setAttribute('aria-expanded','false');const ph=$('customerPhone');if(ph)ph.focus();};});}
 function initDial(){const lbl=$('dialBtnLabel');if(lbl)lbl.textContent=selectedDialCode;const btn=$('dialBtn');if(btn)btn.onclick=e=>{e.stopPropagation();const dl=$('dialList');if(!dl)return;const open=dl.classList.toggle('hidden');btn.setAttribute('aria-expanded',String(!open));if(!open){renderDialOptions('');const s=$('dialSearch');if(s){s.value='';s.focus();}}};const s=$('dialSearch');if(s)s.addEventListener('input',()=>renderDialOptions(s.value));const ph=$('customerPhone');if(ph)ph.addEventListener('input',()=>{ph.value=ph.value.replace(/\D/g,'').slice(0,15);});document.addEventListener('click',e=>{const dl=$('dialList');if(!dl||dl.classList.contains('hidden'))return;if(!$('dialBtn').contains(e.target)&&!dl.contains(e.target)){dl.classList.add('hidden');const db=$('dialBtn');if(db)db.setAttribute('aria-expanded','false');}});}
 function openAdminTab(tab){openAdmin();renderAdminTab(tab||'negocio');}
-function ticketAdminHtml(){const tk=ticketCfg();const chk=(id,on,label)=>'<label class="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200"><input type="checkbox" id="'+id+'" class="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-800" '+(on?'checked':'')+'> '+label+'</label>';const col=(id,label,v)=>'<div><label class="'+labelCls+'">'+label+'</label><input id="'+id+'" type="color" class="'+inputCls+'" value="'+esc(v||'#0f172a')+'"></div>';return '<h3 class="font-bold text-slate-900 dark:text-white mb-3">Diseño del ticket</h3><div class="space-y-4"><div><h4 class="text-xs font-bold text-slate-900 dark:text-white mb-2">Qué se muestra en el ticket</h4><div class="grid grid-cols-2 gap-2">'+chk('tkShowLogo',tk.showLogo,'Logo')+chk('tkShowQr',tk.showQr,'Código QR')+chk('tkShowMap',tk.showMap,'Mapa de la ruta')+chk('tkShowBreakdown',tk.showBreakdown,'Desglose de tarifa')+chk('tkShowCustomer',tk.showCustomer,'Datos del cliente')+chk('tkShowStops',tk.showStops,'Paradas intermedias')+chk('tkShowFolio',tk.showFolio,'Folio y fecha')+'</div></div><div><label class="'+labelCls+'">Enlace del QR (opcional: si está vacío, el QR codifica folio + total + WhatsApp del negocio)</label><input id="tkQrLink" class="'+inputCls+'" value="'+esc(tk.qrLink||'')+'" placeholder="https://…"></div><div><label class="'+labelCls+'">Logo del ticket (vacío = usa el icono del negocio)</label><div class="flex items-start gap-3"><img id="tkLogoPreview" class="h-12 w-12 shrink-0 rounded-xl border border-slate-200 dark:border-slate-700 object-cover" src="'+esc(tk.logo||config.businessIcon||'')+'" alt="Vista previa del logo del ticket" '+((tk.logo||config.businessIcon)?'':'style="display:none"')+'><div class="flex-1 space-y-2"><input id="tkLogoFile" type="file" accept="image/png,image/jpeg,image/svg+xml" class="'+inputCls+'"><input id="tkLogoUrl" class="'+inputCls+'" value="'+esc(tk.logo||'')+'" placeholder="o pega una URL de imagen https://…"></div></div></div><div class="grid grid-cols-2 sm:grid-cols-4 gap-2">'+col('tkPrimary','Color primario',tk.primary)+col('tkAccent','Color de acento',tk.accent)+col('tkBg','Color de fondo',tk.bg)+col('tkText','Color de texto',tk.text)+'</div><div><label class="'+labelCls+'">Tipografía del ticket</label><select id="tkFont" class="'+inputCls+'">'+['Inter','Sistema','Serif','Mono'].map(f=>'<option'+(tk.font===f?' selected':'')+'>'+f+'</option>').join('')+'</select></div><div><h4 class="text-xs font-bold text-slate-900 dark:text-white mb-2">Biblioteca de iconos (encabezado del ticket)</h4><div class="grid grid-cols-4 gap-2">'+Object.keys(TICKET_ICONS).map(k=>'<button type="button" class="tk-icon-btn" data-tk-icon="'+k+'" data-sel="'+(tk.icon===k?'1':'')+'">'+ticketIconSvg(k,'h-5 w-5')+'<span>'+TICKET_ICON_NAMES[k]+'</span></button>').join('')+'</div></div><div><button id="saveTicketDesign" class="rounded-xl bg-slate-900 dark:bg-white px-4 py-2.5 text-sm font-bold text-white dark:text-slate-900" type="button">Guardar diseño del ticket</button> <button id="resetTicketDesign" class="rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm font-bold text-slate-700 dark:text-slate-200" type="button">Restablecer</button></div><p class="text-xs text-slate-500 dark:text-slate-400">El diseño se aplica a la vista previa, al JPEG y al PDF del ticket.</p></div>';}
+function ticketAdminHtml(){const tk=ticketCfg();const chk=(id,on,label)=>'<label class="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200"><input type="checkbox" id="'+id+'" class="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-800" '+(on?'checked':'')+'> '+label+'</label>';const col=(id,label,v)=>'<div><label class="'+labelCls+'">'+label+'</label><input id="'+id+'" type="color" class="'+inputCls+'" value="'+esc(v||'#0f172a')+'"></div>';return '<h3 class="font-bold text-slate-900 dark:text-white mb-3">Diseño del ticket</h3><div class="space-y-4"><div><h4 class="text-xs font-bold text-slate-900 dark:text-white mb-2">Qué se muestra en el ticket</h4><div class="grid grid-cols-2 gap-2">'+chk('tkShowLogo',tk.showLogo,'Logo')+chk('tkShowQr',tk.showQr,'Código QR')+chk('tkShowMap',tk.showMap,'Mapa de la ruta')+chk('tkShowBreakdown',tk.showBreakdown,'Desglose de tarifa')+chk('tkShowCustomer',tk.showCustomer,'Datos del cliente')+chk('tkShowStops',tk.showStops,'Paradas intermedias')+chk('tkShowFolio',tk.showFolio,'Folio y fecha')+'</div></div><div><label class="'+labelCls+'">Origen del QR</label><select id="tkQrSource" class="'+inputCls+'">'+[['folio','Folio y total (por defecto)'],['whatsapp','WhatsApp del negocio'],['facebook','Facebook'],['instagram','Instagram'],['website','Sitio web'],['custom','Enlace personalizado']].map(o=>'<option value="'+o[0]+'"'+(tk.qrSource===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select><p id="tkQrHint" class="text-xs text-slate-500 dark:text-slate-400 mt-1">'+esc(qrSourceHint())+'</p></div><div id="tkQrLinkWrap" class="'+(tk.qrSource==='custom'?'':'hidden')+'"><label class="'+labelCls+'">Enlace personalizado del QR</label><input id="tkQrLink" class="'+inputCls+'" value="'+esc(tk.qrLink||'')+'" placeholder="https://…"></div><div><label class="'+labelCls+'">Logo del ticket (vacío = usa el icono del negocio)</label><div class="flex items-start gap-3"><img id="tkLogoPreview" class="h-12 w-12 shrink-0 rounded-xl border border-slate-200 dark:border-slate-700 object-cover" src="'+esc(tk.logo||config.businessIcon||'')+'" alt="Vista previa del logo del ticket" '+((tk.logo||config.businessIcon)?'':'style="display:none"')+'><div class="flex-1 space-y-2"><input id="tkLogoFile" type="file" accept="image/png,image/jpeg,image/svg+xml" class="'+inputCls+'"><input id="tkLogoUrl" class="'+inputCls+'" value="'+esc(tk.logo||'')+'" placeholder="o pega una URL de imagen https://…"></div></div></div><div><label class="'+labelCls+'">Alineación del logo</label><select id="tkLogoAlign" class="'+inputCls+'">'+['left','center','right'].map(a=>'<option value="'+a+'"'+(tk.logoAlign===a?' selected':'')+'>'+({left:'Izquierda',center:'Centro',right:'Derecha'})[a]+'</option>').join('')+'</select></div><div class="grid grid-cols-2 sm:grid-cols-4 gap-2">'+col('tkPrimary','Color primario',tk.primary)+col('tkAccent','Color de acento',tk.accent)+col('tkBg','Color de fondo',tk.bg)+col('tkText','Color de texto',tk.text)+'</div><div><label class="'+labelCls+'">Tipografía del ticket</label><select id="tkFont" class="'+inputCls+'">'+['Inter','Sistema','Serif','Mono'].map(f=>'<option'+(tk.font===f?' selected':'')+'>'+f+'</option>').join('')+'</select></div><div><h4 class="text-xs font-bold text-slate-900 dark:text-white mb-2">Biblioteca de iconos (encabezado del ticket)</h4><div class="grid grid-cols-4 gap-2">'+Object.keys(TICKET_ICONS).map(k=>'<button type="button" class="tk-icon-btn" data-tk-icon="'+k+'" data-sel="'+(tk.icon===k?'1':'')+'">'+ticketIconSvg(k,'h-5 w-5')+'<span>'+TICKET_ICON_NAMES[k]+'</span></button>').join('')+'</div></div><div><button id="saveTicketDesign" class="rounded-xl bg-slate-900 dark:bg-white px-4 py-2.5 text-sm font-bold text-white dark:text-slate-900" type="button">Guardar diseño del ticket</button> <button id="resetTicketDesign" class="rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm font-bold text-slate-700 dark:text-slate-200" type="button">Restablecer</button></div><div><h4 class="text-xs font-bold text-slate-900 dark:text-white mb-2">Vista previa en vivo</h4><div id="ticketLivePreview" class="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700"><p class="p-3 text-sm text-slate-500 dark:text-slate-400">Generando vista previa…</p></div><p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Ejemplo: Ana Pérez · Marina Las Hadas → Av. Elías Zamora #125 · 3.2 km · 10 min. Se actualiza al cambiar cualquier control, sin guardar.</p></div><p class="text-xs text-slate-500 dark:text-slate-400">El diseño se aplica a la vista previa, al JPEG y al PDF del ticket.</p></div>';}
 
 
 /* ============ Admin ============ */
@@ -1421,14 +1531,16 @@ function applyConfigToUI(){
   const _v=$('vehicle').value; $('vehicle').value=['moto','auto','camioneta'].includes(_v)?_v:'auto';
   $('roundTrip').checked=!!config.pricing.roundTrip;
   renderSocial(); updateFare(); renderItinerary(); refreshTiles();
+  const _tbi=$('ticketBtnIcon'); if(_tbi&&typeof ticketIconSvg==='function')_tbi.innerHTML=ticketIconSvg((ticketCfg().icon||'ticket'),'h-5 w-5');
+  if(typeof refreshAuthUI==='function')refreshAuthUI();
 }
 function adminTabHtml(tab){
   const p=config.pricing, c=config;
   if(tab==='negocio')return '<h3 class="font-bold text-slate-900 dark:text-white mb-3">Negocio</h3><div class="space-y-2.5"><div><label class="'+labelCls+'">Nombre del negocio</label><input id="fBizName" class="'+inputCls+'" value="'+esc(c.businessName)+'"></div><div><label class="'+labelCls+'">Eslogan</label><input id="fTagline" class="'+inputCls+'" value="'+esc(c.tagline)+'"></div><div><label class="'+labelCls+'">WhatsApp del negocio (internacional, sin +)</label><input id="fWhatsapp" class="'+inputCls+'" value="'+esc(c.whatsapp)+'" placeholder="Ej. 523141234567"></div><div><label class="'+labelCls+'">Icono del sitio (favicon y marca del encabezado)</label><div class="flex items-start gap-3"><img id="fIconPreview" class="h-12 w-12 shrink-0 rounded-xl border border-slate-200 dark:border-slate-700 object-cover" src="'+esc(c.businessIcon||'')+'" alt="Vista previa del icono" '+(c.businessIcon?'':'style="display:none"')+'><div class="flex-1 space-y-2"><input id="fIconFile" type="file" accept="image/png,image/jpeg,image/svg+xml" class="'+inputCls+'"><input id="fIconUrl" class="'+inputCls+'" value="" placeholder="o pega una URL de imagen https://…"><button id="fIconRemove" class="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200" type="button">Quitar icono</button><p class="text-xs text-slate-500 dark:text-slate-400">PNG/JPG/SVG, de preferencia cuadrado; se reduce a 512×512 como máximo.</p></div></div></div><div class="grid grid-cols-1 sm:grid-cols-3 gap-2"><div><label class="'+labelCls+'">Facebook (URL)</label><input id="fFb" class="'+inputCls+'" value="'+esc(c.social.facebook||'')+'" placeholder="https://facebook.com/…"></div><div><label class="'+labelCls+'">Instagram (URL)</label><input id="fIg" class="'+inputCls+'" value="'+esc(c.social.instagram||'')+'" placeholder="https://instagram.com/…"></div><div><label class="'+labelCls+'">Sitio web (URL)</label><input id="fWeb" class="'+inputCls+'" value="'+esc(c.social.website||'')+'" placeholder="https://…"></div></div><div><label class="'+labelCls+'">Origen (dirección)</label><input id="fOrigin" class="'+inputCls+'" value="'+esc(c.origin.address)+'"></div><div class="grid grid-cols-2 gap-2"><div><label class="'+labelCls+'">Latitud</label><input id="fLat" type="number" step="0.000001" class="'+inputCls+'" value="'+c.origin.lat+'"></div><div><label class="'+labelCls+'">Longitud</label><input id="fLng" type="number" step="0.000001" class="'+inputCls+'" value="'+c.origin.lng+'"></div></div><div id="adminOriginMap" class="rounded-xl border border-slate-200 dark:border-slate-700" style="height:260px;z-index:1"></div><p class="text-xs text-slate-500 dark:text-slate-400">Toca el mapa para fijar el origen. Guarda para aplicar.</p><button id="saveNegocio" class="rounded-xl bg-slate-900 dark:bg-white px-4 py-2.5 text-sm font-bold text-white dark:text-slate-900" type="button">Guardar negocio</button></div>';
   if(tab==='tarifas')return '<h3 class="font-bold text-slate-900 dark:text-white mb-3">Tarifas <span class="text-xs font-normal text-slate-500">· Total = base + km×tarifaKm + min×tarifaMin + cuota − descuento (+ combustible si está activo). Sin margen.</span></h3><div class="grid grid-cols-2 sm:grid-cols-3 gap-2"><div><label class="'+labelCls+'">Tarifa base ($)</label><input id="fBase" type="number" step="0.01" class="'+inputCls+'" value="'+p.base+'"></div><div><label class="'+labelCls+'">Tarifa por km ($)</label><input id="fPerKm" type="number" step="0.01" class="'+inputCls+'" value="'+p.perKm+'"></div><div><label class="'+labelCls+'">Tarifa por minuto ($)</label><input id="fPerMin" type="number" step="0.01" class="'+inputCls+'" value="'+p.perMin+'"></div><div><label class="'+labelCls+'">Cuota de servicio y seguro ($)</label><input id="fFee" type="number" step="0.01" class="'+inputCls+'" value="'+p.serviceFee+'"></div><div><label class="'+labelCls+'">Descuento de bienvenida ($)</label><input id="fDiscount" type="number" step="0.01" class="'+inputCls+'" value="'+p.discount+'"></div><div><label class="'+labelCls+'">Redondeo ($ · 0 = sin redondeo)</label><input id="fRounding" type="number" step="1" class="'+inputCls+'" value="'+p.rounding+'"></div></div><div class="mt-3 space-y-2"><label class="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200"><input type="checkbox" id="fDiscountActive" class="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-800" '+(p.discountActive?'checked':'')+'> Aplicar descuento de bienvenida</label><label class="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200"><input type="checkbox" id="fRoundTrip" class="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-800" '+(p.roundTrip?'checked':'')+'> Ida y vuelta por defecto</label><label class="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200"><input type="checkbox" id="fIncludeFuel" class="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-800" '+(p.includeFuel?'checked':'')+'> Incluir combustible en el total (informativo)</label></div><h3 class="font-bold text-slate-900 dark:text-white mt-4 mb-2">Combustible ($/litro)</h3><div class="grid grid-cols-3 gap-2">'+['Magna','Premium','Diésel'].map(f=>'<div><label class="'+labelCls+'">'+f+'</label><input data-fuel="'+f+'" type="number" step="0.01" class="'+inputCls+'" value="'+p.fuelPrice[f]+'"></div>').join('')+'</div><div class="mt-3"><label class="'+labelCls+'">Combustible por defecto (se usa en el cálculo; no se muestra al cliente)</label><select id="fDefaultFuel" class="'+inputCls+'">'+['Magna','Premium','Diésel'].map(f=>'<option'+((p.defaultFuel||'Magna')===f?' selected':'')+'>'+f+'</option>').join('')+'</select></div><h3 class="font-bold text-slate-900 dark:text-white mt-4 mb-2">Rendimiento (km/l)</h3><div class="grid grid-cols-3 gap-2">'+['moto','auto','camioneta'].map(v=>'<div><label class="'+labelCls+'">'+v+'</label><input data-eff="'+v+'" type="number" step="0.1" class="'+inputCls+'" value="'+p.efficiency[v]+'"></div>').join('')+'</div><div class="mt-4"><button id="saveTarifas" class="rounded-xl bg-slate-900 dark:bg-white px-4 py-2.5 text-sm font-bold text-white dark:text-slate-900" type="button">Guardar tarifas</button></div>';
   if(tab==='mapas')return '<h3 class="font-bold text-slate-900 dark:text-white mb-3">Mapas y claves</h3><div class="rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 p-3 text-xs text-slate-700 dark:text-slate-200 mb-3">Las claves se guardan en Supabase (catalog_settings, id=1, data.cotizador) y como respaldo en este navegador. <b>Nunca quedan en el archivo.</b></div><p class="text-xs text-slate-500 dark:text-slate-400 mb-3">Desde septiembre de 2026 CARTO exige clave para sus mapas raster: sin clave el mapa sale con la marca "API KEY REQUIRED". Por eso el mapa público es OpenStreetMap por defecto. La clave CARTO se pide gratis en carto.com/basemaps/apikey; restríngela por dominio en el panel de CARTO. La clave CARTO para que la vean los visitantes debe estar guardada aquí (config), porque la Edge Function solo se la entrega a los admins.</p><div class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 p-3 mb-3"><h4 class="text-xs font-bold text-slate-900 dark:text-white mb-1">Estado de claves</h4><p class="text-xs text-slate-700 dark:text-slate-200">TomTom: <b>'+(c.cotizador.tomtomKey?'Sí':'No')+'</b> · CARTO: <b>'+(cartoKey()?'Sí':'No')+'</b> · Origen: <b>'+esc(keyOrigin())+'</b></p><div class="mt-2"><button id="testKeys" class="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200" type="button">Probar claves</button></div><p id="keyTestStatus" class="text-xs text-slate-500 dark:text-slate-400 mt-1"></p></div><div class="space-y-2.5"><div><label class="'+labelCls+'">Proveedor del mapa</label><select id="fMapProvider" class="'+inputCls+'"><option value="osm" '+(c.mapProvider!=='carto'?'selected':'')+'>OpenStreetMap (sin clave, recomendado)</option><option value="carto" '+(c.mapProvider==='carto'?'selected':'')+'>CARTO (requiere clave)</option></select><p id="cartoWarn" class="text-xs font-bold text-amber-700 dark:text-amber-400 mt-1">'+((c.mapProvider==='carto'&&!cartoKey())?'Falta la clave CARTO: pégala aquí o el mapa seguirá en OpenStreetMap.':'')+'</p></div><div><label class="'+labelCls+'">Clave TomTom (Search + Routing)</label><input id="fTomtom" type="password" class="'+inputCls+'" value="'+esc(c.cotizador.tomtomKey||'')+'" placeholder="Pega tu clave TomTom"><div class="mt-1.5"><button id="testTomtom" class="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200" type="button">Probar TomTom</button></div><p id="tomtomStatus" class="text-xs text-slate-500 dark:text-slate-400"></p></div><div><label class="'+labelCls+'">Clave CARTO (para que los visitantes vean CARTO)</label><input id="fCarto" type="password" class="'+inputCls+'" value="'+esc(c.cotizador.cartoKey||'')+'" placeholder="Clave pública CARTO"></div><div><label class="'+labelCls+'">Estilo de mapa CARTO (modo claro)</label><select id="fCartoStyle" class="'+inputCls+'"><option value="voyager" '+(c.cotizador.cartoStyle==='voyager'?'selected':'')+'>Voyager</option><option value="light_all" '+(c.cotizador.cartoStyle==='light_all'?'selected':'')+'>Claro (light_all)</option><option value="dark_all" '+(c.cotizador.cartoStyle==='dark_all'?'selected':'')+'>Oscuro (dark_all)</option></select><p class="text-xs text-slate-500 dark:text-slate-400 mt-1">En modo oscuro el mapa cambia automáticamente a dark_all.</p></div><button id="testCarto" class="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200" type="button">Probar CARTO</button><p id="cartoStatus" class="text-xs text-slate-500 dark:text-slate-400"></p><div><button id="saveMapas" class="rounded-xl bg-slate-900 dark:bg-white px-4 py-2.5 text-sm font-bold text-white dark:text-slate-900" type="button">Guardar claves y estilo</button></div></div>';
-  if(tab==='conexion'){const conn=siteConnection();return '<h3 class="font-bold text-slate-900 dark:text-white mb-3">Conexión Supabase</h3><div class="rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 p-3 text-xs text-slate-700 dark:text-slate-200 mb-3">La URL y la anon key se guardan <b>solo</b> en localStorage (<code>cotizador.siteConnection</code>). La anon key es pública por diseño de Supabase. <b>Jamás pegues una service_role.</b></div><div class="space-y-2.5"><div><label class="'+labelCls+'">SUPABASE_URL</label><input id="fSbUrl" class="'+inputCls+'" value="'+esc(conn.SUPABASE_URL)+'" placeholder="https://tu-proyecto.supabase.co"></div><div><label class="'+labelCls+'">SUPABASE_ANON_KEY</label><input id="fSbKey" type="password" class="'+inputCls+'" value="'+esc(conn.SUPABASE_ANON_KEY)+'" placeholder="Clave pública (anon)"></div><div class="flex flex-wrap gap-2"><button id="saveConn" class="rounded-xl bg-slate-900 dark:bg-white px-4 py-2.5 text-sm font-bold text-white dark:text-slate-900" type="button">Conectar / Probar conexión</button><button id="disconnectConn" class="rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm font-bold text-slate-700 dark:text-slate-200" type="button">Desconectar</button></div><p id="connStatus" class="text-xs text-slate-500 dark:text-slate-400"></p></div>';}
-  if(tab==='seguridad')return '<h3 class="font-bold text-slate-900 dark:text-white mb-3">Seguridad</h3>'+(isConnected()?'<div class="space-y-2.5"><div><label class="'+labelCls+'">Nueva contraseña (Supabase Auth)</label><input id="fNewPass" type="password" class="'+inputCls+'" placeholder="Mínimo 6 caracteres"></div><button id="changePass" class="rounded-xl bg-slate-900 dark:bg-white px-4 py-2.5 text-sm font-bold text-white dark:text-slate-900" type="button">Cambiar contraseña</button></div>':'<p class="text-sm text-slate-500 dark:text-slate-400">Sin Supabase, la seguridad es el PIN local.</p>')+'<h3 class="font-bold text-slate-900 dark:text-white mt-5 mb-2">PIN local (modo sin Supabase)</h3><div class="space-y-2.5"><div><label class="'+labelCls+'">Nuevo PIN local</label><input id="fNewPin" type="password" inputmode="numeric" class="'+inputCls+'" placeholder="Nuevo PIN"></div><button id="changePin" class="rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm font-bold text-slate-700 dark:text-slate-200" type="button">Cambiar PIN local</button><p class="text-xs text-slate-500 dark:text-slate-400">Al conectar Supabase, el PIN queda desactivado y manda el inicio de sesión con correo y contraseña.</p></div>';
+  if(tab==='conexion'){const conn=siteConnection();return '<h3 class="font-bold text-slate-900 dark:text-white mb-3">Conexión Supabase</h3><div class="rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 p-3 text-xs text-slate-700 dark:text-slate-200 mb-3">La URL y la anon key se guardan <b>solo</b> en localStorage (<code>cotizador.siteConnection</code>). La anon key es pública por diseño de Supabase. <b>Jamás pegues una service_role.</b></div><div class="space-y-2.5"><div><label class="'+labelCls+'">SUPABASE_URL</label><input id="fSbUrl" class="'+inputCls+'" value="'+esc(conn.SUPABASE_URL)+'" placeholder="https://tu-proyecto.supabase.co"></div><div><label class="'+labelCls+'">SUPABASE_ANON_KEY</label><input id="fSbKey" type="password" class="'+inputCls+'" value="'+esc(conn.SUPABASE_ANON_KEY)+'" placeholder="Clave pública (anon)"></div><div class="flex flex-wrap gap-2"><button id="saveConn" class="rounded-xl bg-slate-900 dark:bg-white px-4 py-2.5 text-sm font-bold text-white dark:text-slate-900" type="button">Conectar / Probar conexión</button><button id="disconnectConn" class="rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm font-bold text-slate-700 dark:text-slate-200" type="button">Desconectar</button></div><p id="connStatus" class="text-xs text-slate-500 dark:text-slate-400"></p><p id="syncInfo" class="text-xs text-slate-500 dark:text-slate-400"></p></div>';}
+  if(tab==='seguridad')return '<h3 class="font-bold text-slate-900 dark:text-white mb-3">Seguridad</h3><div class="space-y-2.5 mb-4"><h4 class="text-xs font-bold text-slate-900 dark:text-white">Foto de perfil del administrador</h4><div class="flex items-start gap-3"><span class="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900"><img id="fAvatarPreview" class="h-12 w-12 rounded-full object-cover" src="'+esc(c.adminAvatar||'')+'" alt="Foto de perfil" '+((c.adminAvatar||'')?'':'style="display:none"')+'><span id="fAvatarInitial" class="text-base font-black" '+((c.adminAvatar||'')?'style="display:none"':'')+'>'+esc(adminInitial())+'</span></span><div class="flex-1 space-y-2"><input id="fAvatarFile" type="file" accept="image/png,image/jpeg,image/svg+xml" class="'+inputCls+'"><input id="fAvatarUrl" class="'+inputCls+'" value="" placeholder="o pega una URL de imagen https://…"><div class="flex flex-wrap gap-2"><button id="saveAvatar" class="rounded-lg bg-slate-900 dark:bg-white px-3 py-1.5 text-xs font-bold text-white dark:text-slate-900" type="button">Guardar foto de perfil</button><button id="removeAvatar" class="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200" type="button">Quitar foto</button></div><p class="text-xs text-slate-500 dark:text-slate-400">Se reduce a 128×128. Se muestra en el encabezado cuando hay sesión.</p></div></div></div>'+(isConnected()?'<div class="space-y-2.5"><div><label class="'+labelCls+'">Nueva contraseña (Supabase Auth)</label><input id="fNewPass" type="password" class="'+inputCls+'" placeholder="Mínimo 6 caracteres"></div><button id="changePass" class="rounded-xl bg-slate-900 dark:bg-white px-4 py-2.5 text-sm font-bold text-white dark:text-slate-900" type="button">Cambiar contraseña</button></div>':'<p class="text-sm text-slate-500 dark:text-slate-400">Sin Supabase, la seguridad es el PIN local.</p>')+'<h3 class="font-bold text-slate-900 dark:text-white mt-5 mb-2">PIN local (modo sin Supabase)</h3><div class="space-y-2.5"><div><label class="'+labelCls+'">Nuevo PIN local</label><input id="fNewPin" type="password" inputmode="numeric" class="'+inputCls+'" placeholder="Nuevo PIN"></div><button id="changePin" class="rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm font-bold text-slate-700 dark:text-slate-200" type="button">Cambiar PIN local</button><p class="text-xs text-slate-500 dark:text-slate-400">Al conectar Supabase, el PIN queda desactivado y manda el inicio de sesión con correo y contraseña.</p></div>';
   if(tab==='ticket')return ticketAdminHtml();
   if(tab==='historial')return '<h3 class="font-bold text-slate-900 dark:text-white mb-3">Historial de cotizaciones</h3>'+historyHtml();
   return '';
@@ -1551,6 +1663,7 @@ function bindAdminTab(tab){
       } else {$('connStatus').textContent='No se pudo crear el cliente Supabase. Revisa la URL.';}
     };
     $('disconnectConn').onclick=()=>{localStorage.removeItem(LS_CONN);supa=null;adminSession=null;localAdmin=false;refreshConnUI();toast('Supabase desconectado (solo este navegador).','');};
+    updateSyncInfo();
   }
   if(tab==='seguridad'){
     const cp=$('changePass'); if(cp)cp.onclick=async()=>{
@@ -1559,26 +1672,61 @@ function bindAdminTab(tab){
       if(error)toast('Error: '+error.message,'error'); else toast('Contraseña actualizada.','ok');
     };
     $('changePin').onclick=()=>{const v=$('fNewPin').value.trim();if(v.length<4){toast('El PIN debe tener al menos 4 caracteres.','error');return;}localStorage.setItem(LS_PIN,v);toast('PIN local actualizado.','ok');};
+    const showAvatarPreview=function(src){const pv=$('fAvatarPreview'), iv=$('fAvatarInitial'); if(pv){if(src){pv.src=src; pv.style.display='';}else{pv.removeAttribute('src'); pv.style.display='none';}} if(iv){iv.style.display=src?'none':''; iv.textContent=adminInitial();}};
+    let pendingAvatar=null;
+    const fAvFile=$('fAvatarFile');
+    if(fAvFile)fAvFile.onchange=()=>{const f=fAvFile.files&&fAvFile.files[0]; if(!f)return; const rd=new FileReader(); rd.onload=()=>{if(((f.type||'').indexOf('svg')>=0)||((f.name||'').toLowerCase().indexOf('.svg')>=0)){pendingAvatar=String(rd.result||''); showAvatarPreview(pendingAvatar); return;} const im=new Image(); im.onload=()=>{const s=Math.min(1,128/Math.max(im.width||1,im.height||1)); const cv=document.createElement('canvas'); cv.width=Math.max(1,Math.round(im.width*s)); cv.height=Math.max(1,Math.round(im.height*s)); const cx=cv.getContext('2d'); if(cx)cx.drawImage(im,0,0,cv.width,cv.height); pendingAvatar=cv.toDataURL((f.type==='image/jpeg')?'image/jpeg':'image/png',0.85); showAvatarPreview(pendingAvatar);}; im.onerror=()=>{pendingAvatar=String(rd.result||''); showAvatarPreview(pendingAvatar);}; im.src=String(rd.result||'');}; rd.readAsDataURL(f);};
+    const fAvUrl=$('fAvatarUrl');
+    if(fAvUrl)fAvUrl.oninput=()=>{const v=fAvUrl.value.trim(); if(/^https?:\/\//i.test(v)){pendingAvatar=null; showAvatarPreview(v);}};
+    const svAv=$('saveAvatar');
+    if(svAv)svAv.onclick=async()=>{const u=fAvUrl?fAvUrl.value.trim():''; if(pendingAvatar===null&&!u){toast('Elige una foto o pega una URL primero.','error');return;} config.adminAvatar=pendingAvatar!==null?pendingAvatar:u; try{if(config.adminAvatar)localStorage.setItem(LS_AVATAR,config.adminAvatar); else localStorage.removeItem(LS_AVATAR);}catch(e){} pendingAvatar=null; await saveConfig(); refreshAuthUI(); renderAdminTab('seguridad'); toast('Foto de perfil guardada.','ok');};
+    const rmAv=$('removeAvatar');
+    if(rmAv)rmAv.onclick=async()=>{config.adminAvatar=''; try{localStorage.removeItem(LS_AVATAR);}catch(e){} pendingAvatar=null; if(fAvFile)fAvFile.value=''; if(fAvUrl)fAvUrl.value=''; await saveConfig(); refreshAuthUI(); renderAdminTab('seguridad'); toast('Foto de perfil quitada.','ok');};
   }
   if(tab==='ticket'){
     const tk=ticketCfg();
     const setChk=(id,v)=>{const el=$(id);if(el)el.checked=!!v;};
     setChk('tkShowLogo',tk.showLogo); setChk('tkShowQr',tk.showQr); setChk('tkShowMap',tk.showMap); setChk('tkShowBreakdown',tk.showBreakdown); setChk('tkShowCustomer',tk.showCustomer); setChk('tkShowStops',tk.showStops); setChk('tkShowFolio',tk.showFolio);
     const setVal=(id,v)=>{const el=$(id);if(el)el.value=v||'';};
-    setVal('tkQrLink',tk.qrLink); setVal('tkLogoUrl',tk.logo); setVal('tkPrimary',tk.primary); setVal('tkAccent',tk.accent); setVal('tkBg',tk.bg); setVal('tkText',tk.text); setVal('tkFont',tk.font);
+    setVal('tkQrLink',tk.qrLink); setVal('tkQrSource',tk.qrSource||'folio'); setVal('tkLogoUrl',tk.logo); setVal('tkLogoAlign',tk.logoAlign||'left'); setVal('tkPrimary',tk.primary); setVal('tkAccent',tk.accent); setVal('tkBg',tk.bg); setVal('tkText',tk.text); setVal('tkFont',tk.font);
     let pendingTicketLogo=null;
-    document.querySelectorAll('[data-tk-icon]').forEach(b=>{b.onclick=()=>{document.querySelectorAll('[data-tk-icon]').forEach(x=>x.dataset.sel='');b.dataset.sel='1';};});
-    const tkFile=$('tkLogoFile');
-    if(tkFile)tkFile.onchange=()=>{const f=tkFile.files&&tkFile.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{pendingTicketLogo=String(rd.result||'');const pv=$('tkLogoPreview');if(pv){pv.src=pendingTicketLogo;pv.style.display='';}};rd.readAsDataURL(f);};
-    const tkUrl=$('tkLogoUrl');
-    if(tkUrl)tkUrl.oninput=()=>{const v=tkUrl.value.trim();if(/^https?:\/\//i.test(v)){pendingTicketLogo=null;const pv=$('tkLogoPreview');if(pv){pv.src=v;pv.style.display='';}}};
-    $('saveTicketDesign').onclick=async()=>{
+    function readTicketForm(){
       const sel=document.querySelector('[data-tk-icon][data-sel="1"]');
-      config.ticket={showLogo:$('tkShowLogo').checked,showQr:$('tkShowQr').checked,showMap:$('tkShowMap').checked,showBreakdown:$('tkShowBreakdown').checked,showCustomer:$('tkShowCustomer').checked,showStops:$('tkShowStops').checked,showFolio:$('tkShowFolio').checked,qrLink:$('tkQrLink').value.trim(),logo:pendingTicketLogo!==null?pendingTicketLogo:($('tkLogoUrl').value.trim()||''),primary:$('tkPrimary').value||'#0f172a',accent:$('tkAccent').value||'#059669',bg:$('tkBg').value||'#ffffff',text:$('tkText').value||'#0f172a',font:$('tkFont').value||'Inter',icon:sel?sel.dataset.tkIcon:(tk.icon||'auto')};
-      await saveConfig(); if(currentQuote)renderTicket(); toast('Diseño del ticket guardado.','ok');
+      return {showLogo:$('tkShowLogo').checked,showQr:$('tkShowQr').checked,showMap:$('tkShowMap').checked,showBreakdown:$('tkShowBreakdown').checked,showCustomer:$('tkShowCustomer').checked,showStops:$('tkShowStops').checked,showFolio:$('tkShowFolio').checked,qrSource:$('tkQrSource')?$('tkQrSource').value:'folio',qrLink:$('tkQrLink')?$('tkQrLink').value.trim():'',logo:pendingTicketLogo!==null?pendingTicketLogo:(($('tkLogoUrl')||{}).value||'').trim(),logoAlign:$('tkLogoAlign')?$('tkLogoAlign').value:'left',primary:$('tkPrimary').value||'#0f172a',accent:$('tkAccent').value||'#059669',bg:$('tkBg').value||'#ffffff',text:$('tkText').value||'#0f172a',font:$('tkFont').value||'Inter',icon:sel?sel.dataset.tkIcon:(tk.icon||'ticket')};
+    }
+    function exampleQuote(){
+      const r=computePricing(3.2,10);
+      const p=config.pricing;
+      return {folio:'COT-EJEMPLO',dateText:new Date().toLocaleString('es-MX'),customer:{name:'Ana Pérez',phone:'+52 3141234567',dialCode:'+52'},origin:{address:'Marina Las Hadas, Fracc. Península, Manzanillo',lat:19.1024,lng:-104.3411},destination:{address:'Av. Elías Zamora Verduzco, Salagua, Manzanillo, Colima',lat:19.1185,lng:-104.3331,number:'125',references:''},stops:[],km:r.distance,minutes:r.minutes,roundTrip:false,vehicle:'auto',fuel:'Magna',routeSource:'TomTom',breakdown:{base:p.base,perKm:p.perKm,perMin:p.perMin,kmCost:r.kmCost,minCost:r.minCost,serviceFee:p.serviceFee,fuelCost:r.fuelCost,liters:r.liters,fuelPrice:p.fuelPrice.Magna||0,discount:r.discount,total:r.total},total:r.total,etaText:'Llegada '+fmtTime(new Date(Date.now()+10*60000))+' (10 min) · sin tráfico en vivo',trafficDelayMin:0,trafficLive:true};
+    }
+    let _liveTimer=null;
+    async function refreshTicketLivePreview(){
+      const box=$('ticketLivePreview'); if(!box)return;
+      const ft=readTicketForm();
+      const ex=exampleQuote();
+      box.innerHTML=ticketHtml(ex,ft);
+      if(ft.showMap){const _im=await captureMapImage(); const el=$('ticketMapImg'); if(el&&_im)el.src=_im;}
+    }
+    function scheduleTicketLivePreview(){clearTimeout(_liveTimer); _liveTimer=setTimeout(()=>{refreshTicketLivePreview();},250);}
+    document.querySelectorAll('[data-tk-icon]').forEach(b=>{b.onclick=()=>{document.querySelectorAll('[data-tk-icon]').forEach(x=>x.dataset.sel='');b.dataset.sel='1';scheduleTicketLivePreview();};});
+    const tkFile=$('tkLogoFile');
+    if(tkFile)tkFile.onchange=()=>{const f=tkFile.files&&tkFile.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{pendingTicketLogo=String(rd.result||'');const pv=$('tkLogoPreview');if(pv){pv.src=pendingTicketLogo;pv.style.display='';}scheduleTicketLivePreview();};rd.readAsDataURL(f);};
+    const tkUrl=$('tkLogoUrl');
+    if(tkUrl)tkUrl.oninput=()=>{const v=tkUrl.value.trim();if(/^https?:\/\//i.test(v)){pendingTicketLogo=null;const pv=$('tkLogoPreview');if(pv){pv.src=v;pv.style.display='';}}scheduleTicketLivePreview();};
+    ['tkShowLogo','tkShowQr','tkShowMap','tkShowBreakdown','tkShowCustomer','tkShowStops','tkShowFolio'].forEach(id=>{const el=$(id); if(el)el.onchange=()=>scheduleTicketLivePreview();});
+    ['tkPrimary','tkAccent','tkBg','tkText'].forEach(id=>{const el=$(id); if(el)el.oninput=()=>scheduleTicketLivePreview();});
+    const tkSrc=$('tkQrSource');
+    if(tkSrc)tkSrc.onchange=()=>{const w=$('tkQrLinkWrap'); if(w)w.classList.toggle('hidden',tkSrc.value!=='custom'); const h=$('tkQrHint'); if(h)h.textContent=qrSourceHint(readTicketForm()); scheduleTicketLivePreview();};
+    const tkF=$('tkFont'); if(tkF)tkF.onchange=()=>scheduleTicketLivePreview();
+    const tkA=$('tkLogoAlign'); if(tkA)tkA.onchange=()=>scheduleTicketLivePreview();
+    $('saveTicketDesign').onclick=async()=>{
+      const ft=readTicketForm();
+      config.ticket=ft;
+      await saveConfig(); renderAdminTab('ticket'); if(currentQuote)renderTicket(); toast('Diseño del ticket guardado.','ok');
     };
     const rst=$('resetTicketDesign');
     if(rst)rst.onclick=async()=>{config.ticket=JSON.parse(JSON.stringify(DEFAULT_TICKET));await saveConfig();renderAdminTab('ticket');if(currentQuote)renderTicket();toast('Diseño del ticket restablecido.','ok');};
+    refreshTicketLivePreview();
   }
   if(tab==='historial'){
     const s=$('histSearch'); if(s)s.oninput=()=>{const q=norm(s.value);document.querySelectorAll('#histList .history-item').forEach(el=>{el.style.display=!q||el.dataset.q.includes(q)?'':'none';});};
@@ -1644,7 +1792,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   initSupabase();
   if(supa){try{const {data}=await supa.auth.getSession(); if(data&&data.session){const {data:isAdmin}=await supa.rpc('is_catalog_admin'); if(isAdmin)adminSession=data.session;}}catch(e){}}
   refreshConnUI(); applyConfigToUI(); renderSocial(); renderFrequent(); renderStops(); renderItinerary(); updateFare(); initMap();
-  if(supa){await syncFromSupabase(); if(adminSession)await loadEdgeKeys(); applyConfigToUI();}
+  if(supa){const _applied=await syncFromSupabase(); if(adminSession)await loadEdgeKeys(); if(_applied)applyConfigToUI(); refreshAuthUI();}
   // Buscadores
   $('destInput').addEventListener('input',debouncedSearchDest);
   $('originInput').addEventListener('input',debouncedSearchOrigin);
@@ -1659,6 +1807,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   document.addEventListener('click',e=>{
     if(!$('destInput').contains(e.target)&&!$('destResults').contains(e.target))$('destResults').classList.remove('open');
     if(!$('originInput').contains(e.target)&&!$('originResults').contains(e.target))$('originResults').classList.remove('open');
+    const _am=$('avatarMenu'); if(_am&&!_am.classList.contains('hidden')){const _aa=$('authArea'); if(!_aa||!_aa.contains(e.target))_am.classList.add('hidden');}
   });
   $('aiInterpret').onclick=aiInterpret;
   $('useLinkBtn').onclick=applyMapLink;
@@ -1733,6 +1882,11 @@ document.addEventListener('DOMContentLoaded',async()=>{
   $('themeBtn').onclick=()=>applyTheme(!isDark());
   // Admin
   $('adminBtn').onclick=openAdmin;
+  const _pb=$('panelBtn'); if(_pb)_pb.onclick=()=>openAdmin();
+  const _avb=$('avatarBtn'); if(_avb)_avb.onclick=e=>{e.stopPropagation(); const m=$('avatarMenu'); if(m)m.classList.toggle('hidden');};
+  const _mp=$('menuPanelBtn'); if(_mp)_mp.onclick=()=>{const m=$('avatarMenu'); if(m)m.classList.add('hidden'); openAdmin();};
+  const _ma=$('menuAvatarBtn'); if(_ma)_ma.onclick=()=>{const m=$('avatarMenu'); if(m)m.classList.add('hidden'); openAdminTab('seguridad');};
+  const _ml=$('menuLogoutBtn'); if(_ml)_ml.onclick=()=>{const m=$('avatarMenu'); if(m)m.classList.add('hidden'); logoutAdmin();};
   $('closeAdmin').onclick=()=>$('adminModal').classList.remove('open');
   $('loginBtn').onclick=tryAdminLogin; $('pinBtn').onclick=tryAdminLogin;
   $('logoutBtn').onclick=logoutAdmin;
