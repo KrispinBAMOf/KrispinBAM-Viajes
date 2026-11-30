@@ -55,11 +55,30 @@ v2.5 (2026-11-30): favicon por defecto (auto del encabezado en SVG data URI, el 
 v2.8 (2026-11-30): ticket compacto sin blanco (canvas y PDF de altura dinámica) y sin QR; capa de tráfico activada por defecto con clave TomTom y leyenda en el panel de capas, sin mensaje de tráfico en el badge; búsqueda por domicilio con número en varias variantes fusionando TomTom/Nominatim/Photon y parseAddress solo acepta números que empiezan por dígito; botón Panel como icono.
 v2.9 (2026-11-30): búsqueda predictiva (primera pasada en paralelo + segunda en segundo plano, caché por prefijo, renglón "Usar: calle #N" con las coordenadas de la calle), ticket sin número exterior obligatorio, iconos SVG en el ticket (HTML, canvas JPEG y PDF), botón de ladas en Admin > Negocio con el mismo selector del pasajero.
 v3.0 (2026-11-30): botón "Editar diseño del ticket" solo en Admin > Ticket (fuera del modal público); origen y destino vacíos al cargar, sin punto de partida prellenado, botón "Restablecer" limpia ambos; tráfico de TomTom solo en el cálculo de la llegada, sin capa ni menciones visibles; hasta 3 rutas a elegir con tarjetas y selección en el mapa (TomTom maxAlternatives=3, OSRM alternatives=true).
+v3.1 (2026-11-30): sin parpadeo al recargar (área de autenticación oculta hasta resolver la sesión + caché optimista de sesión y PIN local persistente; nombre y tema aplicados por scripts inline en <head> y tras el encabezado, antes del primer pintado); módulo Personalización (Admin > Personalización: modo claro/oscuro/sistema, 6 temas, colores y tipografía, variables CSS y contraste por luminancia); módulo Permisos (Admin > Permisos: creador = admin más antiguo, roles Administrador/Editor, RPCs security definer en supabase-admin.sql; en local la lista vive en config.adminUsers). Tarifas sin cambios: total del ejemplo $35.00.
 -->
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Cotiza tu viaje — Movilidad Ejecutiva</title>
+<title>Cotiza tu viaje</title>
+<script>
+/* v3.1: anti-parpadeo. Se ejecuta antes del primer pintado: lee el nombre
+   y el tema guardados en localStorage y los aplica de inmediato (título,
+   clase dark y variables --site-*). No toca la red ni Supabase. */
+(function(){try{var c=null;try{c=JSON.parse(localStorage.getItem('cotizador.config.v2')||'null');}catch(e){}
+if(c&&c.businessName)document.title='Cotiza tu viaje — '+c.businessName;
+var th=(c&&c.theme)||{};var primary=th.primary||'#0f172a',accent=th.accent||'#059669';
+function lum(h){var n=parseInt(String(h||'#0f172a').replace('#',''),16);if(isNaN(n))n=0x0f172a;var r=(n>>16)&255,g=(n>>8)&255,b=n&255;function lin(v){v/=255;return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4);}return 0.2126*lin(r)+0.7152*lin(g)+0.0722*lin(b);}
+var dark=th.mode==='dark'?true:(th.mode==='system'?(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches):false);
+document.documentElement.classList.toggle('dark',dark);
+var root=document.documentElement.style;
+root.setProperty('--site-primary',primary);root.setProperty('--site-accent',accent);
+root.setProperty('--site-on-primary',lum(primary)>0.45?'#0f172a':'#ffffff');
+root.setProperty('--site-on-accent',lum(accent)>0.45?'#0f172a':'#ffffff');
+var fonts={Inter:"'Inter',system-ui,sans-serif",Sistema:"system-ui,-apple-system,'Segoe UI',Roboto,sans-serif",Serif:"Georgia,'Times New Roman',serif",Mono:"'JetBrains Mono',Menlo,Consolas,monospace"};
+root.setProperty('--site-font',fonts[th.font]||fonts.Inter);
+}catch(e){}})();
+</script>
 <link id="siteFavicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2714%27%20fill%3D%27%230f172a%27%2F%3E%3Cg%20fill%3D%27none%27%20stroke%3D%27%23ffffff%27%20stroke-width%3D%274%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%20transform%3D%27translate%285.6%2C3.4%29%20scale%282.2%29%27%3E%3Cpath%20d%3D%27M19%2017h2c.6%200%201-.4%201-1v-3c0-.9-.7-1.7-1.5-1.9C18.7%2010.6%2016%2010%2016%2010s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6%200-1.1.4-1.4.9l-1.4%202.9A3.7%203.7%200%200%200%202%2012v4c0%20.6.4%201%201%201h2%27%2F%3E%3Ccircle%20cx%3D%277%27%20cy%3D%2717%27%20r%3D%272%27%2F%3E%3Cpath%20d%3D%27M9%2017h6%27%2F%3E%3Ccircle%20cx%3D%2717%27%20cy%3D%2717%27%20r%3D%272%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://cdn.tailwindcss.com 'unsafe-inline'; connect-src 'self' https: wss:; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://unpkg.com https://fonts.googleapis.com; font-src 'self' data: https:; object-src 'none'; base-uri 'none'; frame-src 'none'">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
@@ -145,7 +164,7 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 </div>
 <div class="min-w-0">
 <div class="flex items-center gap-1.5 text-xs font-semibold tracking-wider uppercase text-slate-500 dark:text-slate-400">
-<span id="brandName">Movilidad Ejecutiva</span><span class="inline-block h-1 w-1 rounded-full bg-slate-400"></span><span class="font-medium text-slate-600 dark:text-slate-300">Cotizador de Viajes</span>
+<span id="brandName"></span><span class="inline-block h-1 w-1 rounded-full bg-slate-400"></span><span class="font-medium text-slate-600 dark:text-slate-300">Cotizador de Viajes</span>
 </div>
 <p class="text-sm font-bold text-slate-900 dark:text-white leading-tight truncate" id="brandTagline">Servicio de Transporte Privado</p>
 </div>
@@ -160,7 +179,7 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 <svg id="sunIcon" class="h-4 w-4 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>
 <svg id="moonIcon" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
 </button>
-<div id="authArea" class="relative flex items-center gap-2">
+<div id="authArea" class="relative flex items-center gap-2" style="visibility:hidden">
 <button id="adminBtn" class="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 dark:bg-white px-3 py-1.5 text-xs font-bold text-white dark:text-slate-900 shadow-sm hover:bg-slate-800 dark:hover:bg-slate-200 transition" type="button">Iniciar sesión</button>
 <div id="authedArea" class="hidden items-center gap-2">
 <button id="panelBtn" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700 transition" type="button" aria-label="Ver panel" title="Ver panel"><svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect></svg></button>
@@ -175,6 +194,10 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 </div>
 </div>
 </header>
+<script>
+/* v3.1: pinta el nombre guardado en el encabezado antes de que carguen los scripts grandes. */
+(function(){try{var c=JSON.parse(localStorage.getItem('cotizador.config.v2')||'null');if(!c)return;var b=document.getElementById('brandName');if(b&&c.businessName)b.textContent=c.businessName;var t=document.getElementById('brandTagline');if(t&&c.tagline)t.textContent=c.tagline;}catch(e){}})();
+</script>
 
 <main class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
 <div class="mb-6 flex flex-col justify-between gap-3 border-b border-slate-200/80 dark:border-slate-800 pb-5 md:flex-row md:items-end">
@@ -429,7 +452,11 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 </aside>
 </div>
 </main>
-<footer class="pb-8 text-center text-xs text-slate-500 dark:text-slate-400">Movilidad Ejecutiva · Cotizador de Viajes v3.0 · Los precios se confirman en Admin.</footer>
+<footer class="pb-8 text-center text-xs text-slate-500 dark:text-slate-400"><span id="siteFooterName"></span> · Cotizador de Viajes v3.1 · Los precios se confirman en Admin.</footer>
+<script>
+/* v3.1: pinta el nombre guardado en el pie sin esperar a los scripts grandes. */
+(function(){try{var c=JSON.parse(localStorage.getItem('cotizador.config.v2')||'null');var f=document.getElementById('siteFooterName');if(f&&c&&c.businessName)f.textContent=c.businessName;}catch(e){}})();
+</script>
 
 <!-- ============ MODAL TICKET ============ -->
 <div class="modal-back" id="ticketModal"><div class="w-full max-w-2xl rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-5 shadow-floating">
@@ -470,6 +497,8 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 <button class="tab-btn rounded-full border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200" data-tab="seguridad" type="button">Seguridad</button>
 <button class="tab-btn rounded-full border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200" data-tab="historial" type="button">Historial</button>
 <button class="tab-btn rounded-full border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200" data-tab="ticket" type="button">Ticket</button>
+<button class="tab-btn rounded-full border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200" data-tab="personalizacion" type="button">Personalización</button>
+<button class="tab-btn rounded-full border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200" data-tab="permisos" type="button">Permisos</button>
 </div>
 <div id="adminContent" class="mt-4"></div>
 <div class="mt-4"><button id="logoutBtn" class="rounded-xl bg-red-600 px-4 py-2.5 text-sm font-bold text-white" type="button">Cerrar sesión</button></div>
@@ -507,9 +536,11 @@ const DEFAULTS={
   ticket:{showLogo:true,showMap:true,showBreakdown:true,showCustomer:true,showStops:true,showFolio:true,qrLink:'',qrSource:'folio',logoAlign:'left',logo:'',primary:'#0f172a',accent:'#059669',bg:'#ffffff',text:'#0f172a',font:'Inter',icon:'ticket'},
   transit:{routeType:'fastest',avoidTolls:false,avoidMotorways:false},
   overlays:{traffic:true,trafficSet:false,incidents:false},
-  updatedAt:0, adminAvatar:''
+  updatedAt:0, adminAvatar:'',
+  theme:{mode:'light',preset:'grafito',primary:'#0f172a',accent:'#059669',font:'Inter'},
+  ownerEmail:'', adminUsers:[]
 };
-const LS_CFG='cotizador.config.v2', LS_CONN='cotizador.siteConnection', LS_HIST='cotizador.history.v2', LS_PIN='cotizador.localPin.v2', LS_THEME='cotizador.theme.v2', LS_FREQ='cotizador.frequent.v2', LS_AVATAR='cotizador.adminAvatar.v2';
+const LS_CFG='cotizador.config.v2', LS_CONN='cotizador.siteConnection', LS_HIST='cotizador.history.v2', LS_PIN='cotizador.localPin.v2', LS_THEME='cotizador.theme.v2', LS_FREQ='cotizador.frequent.v2', LS_AVATAR='cotizador.adminAvatar.v2', LS_AUTH_CACHE='cotizador.authCache.v2', LS_LOCAL_ADMIN='cotizador.localAdmin.v2';
 function loadLocal(){try{const c=JSON.parse(localStorage.getItem(LS_CFG)||'null');return c||null;}catch(e){return null;}}
 function deepMerge(base,over){const out=JSON.parse(JSON.stringify(base));if(!over)return out;for(const k of Object.keys(over)){if(over[k]&&typeof over[k]==='object'&&!Array.isArray(over[k])&&out[k]&&typeof out[k]==='object')Object.assign(out[k],over[k]);else out[k]=over[k];}return out;}
 let config=deepMerge(DEFAULTS,loadLocal());
@@ -518,29 +549,86 @@ try{const _av=localStorage.getItem(LS_AVATAR); if(_av&&!config.adminAvatar)confi
 function saveLocal(preserveTs){try{if(!preserveTs)config.updatedAt=Date.now();const c=edgeKeysActive?Object.assign({},config,{cotizador:Object.assign({},config.cotizador,{tomtomKey:storedKeys.tomtomKey||'',cartoKey:storedKeys.cartoKey||''})}):config;localStorage.setItem(LS_CFG,JSON.stringify(c));}catch(e){}}
 function siteConnection(){try{const j=JSON.parse(document.getElementById('siteConnection').textContent||'{}');const ls=JSON.parse(localStorage.getItem(LS_CONN)||'null');return {SUPABASE_URL:(ls&&ls.SUPABASE_URL)||j.SUPABASE_URL||'', SUPABASE_ANON_KEY:(ls&&ls.SUPABASE_ANON_KEY)||j.SUPABASE_ANON_KEY||''};}catch(e){return {SUPABASE_URL:'',SUPABASE_ANON_KEY:''};}}
 
-/* ============ Tema oscuro ============ */
+/* ============ Tema del sitio (v3.1) ============ */
+const THEME_PRESETS={grafito:{primary:'#0f172a',accent:'#059669'},vino:{primary:'#961747',accent:'#db2777'},esmeralda:{primary:'#059669',accent:'#0f766e'},azul:{primary:'#1d4ed8',accent:'#0ea5e9'},ambar:{primary:'#b45309',accent:'#d97706'},violeta:{primary:'#6d28d9',accent:'#8b5cf6'}};
+const THEME_FONTS={Inter:"'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif",Sistema:"system-ui,-apple-system,'Segoe UI',Roboto,sans-serif",Serif:"Georgia,'Times New Roman',serif",Mono:"'JetBrains Mono',Menlo,Consolas,monospace"};
+function themeCfg(){
+  const base={mode:'light',preset:'grafito',primary:'#0f172a',accent:'#059669',font:'Inter'};
+  const t=Object.assign({},base,config.theme||{});
+  try{
+    const raw=JSON.parse(localStorage.getItem(LS_CFG)||'null');
+    if(raw&&!raw.theme&&localStorage.getItem(LS_THEME)==='dark')t.mode='dark';
+  }catch(e){}
+  return t;
+}
+function themeLuminance(hex){
+  const n=parseInt(String(hex||'#0f172a').replace('#',''),16);
+  if(isNaN(n))return 0;
+  const r=(n>>16)&255,g=(n>>8)&255,b=n&255;
+  const lin=v=>{v/=255;return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4);};
+  return 0.2126*lin(r)+0.7152*lin(g)+0.0722*lin(b);
+}
+function themeContrast(hex){return themeLuminance(hex)>0.45?'#0f172a':'#ffffff';}
+function themeLighten(hex,amt){
+  const n=parseInt(String(hex||'#0f172a').replace('#',''),16)||0;
+  const mix=v=>Math.round(v+(255-v)*amt);
+  const r=mix((n>>16)&255),g=mix((n>>8)&255),b=mix(n&255);
+  return '#'+((1<<24)+(r<<16)+(g<<8)+b).toString(16).slice(1);
+}
 function isDark(){return document.documentElement.classList.contains('dark');}
-function applyTheme(dark){
-  document.documentElement.classList.toggle('dark',!!dark);
+function applySiteTheme(){
+  const th=themeCfg();
+  const dark=th.mode==='dark'?true:(th.mode==='system'?!!(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches):false);
+  document.documentElement.classList.toggle('dark',dark);
+  const root=document.documentElement.style;
+  root.setProperty('--site-primary',th.primary);
+  root.setProperty('--site-accent',th.accent);
+  root.setProperty('--site-on-primary',themeContrast(th.primary));
+  root.setProperty('--site-on-accent',themeContrast(th.accent));
+  root.setProperty('--site-primary-ink',dark?themeLighten(th.primary,0.62):th.primary);
+  root.setProperty('--site-accent-ink',dark?themeLighten(th.accent,0.55):th.accent);
+  root.setProperty('--site-font',THEME_FONTS[th.font]||THEME_FONTS.Inter);
   try{localStorage.setItem(LS_THEME,dark?'dark':'light');}catch(e){}
   const sun=$('sunIcon'), moon=$('moonIcon');
   if(sun)sun.classList.toggle('hidden',!dark);
   if(moon)moon.classList.toggle('hidden',!!dark);
-  refreshTiles();
-  syncOverlayLayers(); updateMapSourceText();
+  let st=document.getElementById('siteThemeStyle');
+  if(!st){st=document.createElement('style');st.id='siteThemeStyle';document.head.appendChild(st);}
+  st.textContent=[
+   'html,body{font-family:var(--site-font)!important}',
+   '#brandIconBox{background:var(--site-primary)!important;color:var(--site-on-primary)!important}',
+   '#adminBtn,#loginBtn,#pinBtn,#ticketBtn,#pdfBtn,#saveNegocio,#saveTarifas,#saveMapas,#saveConn,#saveTicketDesign,#changePass,#saveTheme,#grantPermBtn{background:var(--site-primary)!important;color:var(--site-on-primary)!important;border-color:transparent!important}',
+   '#searchDestBtn,#useLinkBtn,#preciseBtn{background:var(--site-primary)!important;color:var(--site-on-primary)!important;border-color:transparent!important}',
+   '#socialRow a{background:var(--site-primary)!important;color:var(--site-on-primary)!important}',
+   '#fareTotal{color:var(--site-primary-ink)!important}',
+   '#adminTabs .tab-btn.bg-slate-900{background:var(--site-primary)!important;color:var(--site-on-primary)!important;border-color:var(--site-primary)!important}',
+   '#routeOptionsList [data-route].border-slate-900{border-color:var(--site-primary)!important}',
+   '#routeOptionsList [data-route].border-slate-900 .font-black{color:var(--site-primary-ink)!important}',
+   '#viewProofBtn{color:var(--site-primary-ink)!important}',
+   '.marker-b{background:var(--site-primary)!important}',
+   '::selection{background:var(--site-primary);color:var(--site-on-primary)}'
+  ].join('\n');
+  try{
+    if(!window.__siteThemeMQ&&window.matchMedia){window.__siteThemeMQ=true;window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(themeCfg().mode==='system')applySiteTheme();});}
+  }catch(e){}
+  try{if(typeof refreshTiles==='function')refreshTiles();}catch(e){}
+  try{if(typeof syncOverlayLayers==='function')syncOverlayLayers();}catch(e){}
+  try{if(typeof updateMapSourceText==='function')updateMapSourceText();}catch(e){}
 }
-function initTheme(){
-  let dark=false;
-  try{dark=localStorage.getItem(LS_THEME)==='dark';}catch(e){}
-  if(!dark&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)dark=false; /* por defecto claro */
-  document.documentElement.classList.toggle('dark',dark);
-  const sun=$('sunIcon'), moon=$('moonIcon');
-  if(sun)sun.classList.toggle('hidden',!dark);
-  if(moon)moon.classList.toggle('hidden',!!dark);
+function applyTheme(dark){
+  /* v3.1: el botón sol/luna cambia el modo guardado (Claro/Oscuro manual).
+     Si el modo era Sistema, pasa a manual con el valor elegido. */
+  if(!config.theme)config.theme=JSON.parse(JSON.stringify(DEFAULTS.theme));
+  config.theme.mode=dark?'dark':'light';
+  applySiteTheme();
+  saveLocal();
 }
+function initTheme(){applySiteTheme();}
 
 /* ============ Supabase ============ */
 let supa=null, adminSession=null, localAdmin=false;
+let currentAdminRole='admin', isOwner=false, authResolved=false, authOptimistic=false;
+const EDITOR_TABS=['negocio','tarifas','ticket','historial'];
 function initSupabase(){
   const c=siteConnection();
   if(c.SUPABASE_URL&&c.SUPABASE_ANON_KEY&&window.supabase){
@@ -626,7 +714,7 @@ async function syncToSupabase(){
     merged.cotizador={tomtomKey:edgeKeysActive?storedKeys.tomtomKey||'':config.cotizador.tomtomKey||'',cartoKey:edgeKeysActive?storedKeys.cartoKey||'':config.cotizador.cartoKey||'',cartoStyle:config.cotizador.cartoStyle||'voyager'};
     merged.map={apiKey:edgeKeysActive?storedKeys.cartoKey||'':config.cotizador.cartoKey||config.map.apiKey||''};
     config.updatedAt=Date.now();
-    merged.cotizadorConfig={businessName:config.businessName,tagline:config.tagline,whatsapp:config.whatsapp,social:config.social,origin:config.origin,pricing:config.pricing,mapProvider:config.mapProvider||'osm',businessIcon:config.businessIcon||'',ticket:config.ticket,transit:config.transit,overlays:config.overlays,updatedAt:config.updatedAt,adminAvatar:config.adminAvatar||''};
+    merged.cotizadorConfig={businessName:config.businessName,tagline:config.tagline,whatsapp:config.whatsapp,social:config.social,origin:config.origin,pricing:config.pricing,mapProvider:config.mapProvider||'osm',businessIcon:config.businessIcon||'',ticket:config.ticket,transit:config.transit,overlays:config.overlays,updatedAt:config.updatedAt,adminAvatar:config.adminAvatar||'',theme:config.theme,adminUsers:config.adminUsers||[],ownerEmail:config.ownerEmail||''};
     const {error}=await supa.from('catalog_settings').upsert({id:1,data:merged},{onConflict:'id'});
     return !error;
   }catch(e){return false;}
@@ -635,17 +723,173 @@ async function saveConfig(sync){
   saveLocal(); lastSyncInfo={source:'Local (guardado ahora)',at:Date.now(),remoteTs:lastSyncInfo.remoteTs||0,localTs:config.updatedAt||0}; updateSyncInfo(); applyConfigToUI(); if(sync!==false&&supa&&adminSession){const ok=await syncToSupabase(); if(ok) toast('Guardado en Supabase y en este navegador.','ok'); else toast('Guardado local. No se pudo sincronizar a Supabase.','');}
   else toast('Guardado.','ok');
 }
-function adminInitial(){const em=adminSession&&adminSession.user&&adminSession.user.email;return (em?String(em).charAt(0):'A').toUpperCase();}
+function adminInitial(){const em=(adminSession&&adminSession.user&&adminSession.user.email)||cachedAuthEmail;return (em?String(em).charAt(0):'A').toUpperCase();}
 function refreshAuthUI(){
+  /* v3.1: mientras la sesión no está resuelta y hay pintura optimista
+     (caché/PIN), no se revierte el encabezado al estado sin sesión. */
+  if(!authResolved&&authOptimistic&&!(adminSession||localAdmin)){
+    const _aa=$('authArea'); if(_aa)_aa.style.visibility='visible';
+    return;
+  }
   const authed=!!(adminSession||localAdmin);
   const ab=$('adminBtn'), aa=$('authedArea'), am=$('avatarMenu');
   if(ab){ab.classList.toggle('hidden',authed); if(!authed)ab.textContent='Iniciar sesión';}
   if(aa){aa.classList.toggle('hidden',!authed); aa.classList.toggle('flex',authed);}
   if(!authed&&am)am.classList.add('hidden');
   const img=$('avatarImg'), ini=$('avatarInitial');
-  const av=(config.adminAvatar||'').trim();
+  const av=(config.adminAvatar||cachedAuthAvatar||'').trim();
   if(img&&ini){if(authed&&av){img.src=av; img.classList.remove('hidden'); ini.classList.add('hidden');}else{img.removeAttribute('src'); img.classList.add('hidden'); ini.classList.remove('hidden'); ini.textContent=adminInitial();}}
+  /* v3.1: el encabezado solo se revela cuando la sesión ya está resuelta
+     (o pintada de forma optimista desde la caché); antes queda oculto. */
+  const authArea=$('authArea');
+  if(authArea&&(authResolved||authOptimistic))authArea.style.visibility='visible';
 }
+
+let cachedAuthEmail='', cachedAuthAvatar='';
+function saveAuthCache(){
+  if(!adminSession||!adminSession.user||!adminSession.user.email)return;
+  try{localStorage.setItem(LS_AUTH_CACHE,JSON.stringify({email:adminSession.user.email,avatar:config.adminAvatar||'',at:Date.now()}));}catch(e){}
+}
+function restoreLocalAdmin(){
+  try{if(localStorage.getItem(LS_LOCAL_ADMIN)==='1'&&localStorage.getItem(LS_PIN)){localAdmin=true;currentAdminRole='admin';isOwner=true;}}catch(e){}
+}
+function paintOptimisticAuth(){
+  /* v3.1: pinta el encabezado autenticado DE INMEDIATO desde la caché
+     (válida 7 días) o desde la sesión PIN persistente. Solo pinta el
+     encabezado: nunca abre el panel sin verificar con Supabase. */
+  let email='', avatar='';
+  try{
+    const c=JSON.parse(localStorage.getItem(LS_AUTH_CACHE)||'null');
+    if(c&&c.email&&(Date.now()-(c.at||0))<7*24*3600*1000){email=c.email;avatar=c.avatar||'';}
+  }catch(e){}
+  if(!email&&!localAdmin)return;
+  authOptimistic=true;
+  cachedAuthEmail=email; cachedAuthAvatar=avatar;
+  const ab=$('adminBtn'), aa=$('authedArea');
+  if(ab)ab.classList.add('hidden');
+  if(aa){aa.classList.remove('hidden');aa.classList.add('flex');}
+  const img=$('avatarImg'), ini=$('avatarInitial');
+  const av=(avatar||config.adminAvatar||'').trim();
+  if(img&&ini){
+    if(av){img.src=av;img.classList.remove('hidden');ini.classList.add('hidden');}
+    else{img.removeAttribute('src');img.classList.add('hidden');ini.classList.remove('hidden');ini.textContent=(email?email.charAt(0):'A').toUpperCase();}
+  }
+  const authArea=$('authArea'); if(authArea)authArea.style.visibility='visible';
+}
+async function fetchMyRole(){
+  currentAdminRole='admin';
+  if(!supa||!adminSession)return;
+  try{
+    const r=await supa.rpc('get_my_admin_role');
+    if(!r.error&&(r.data==='admin'||r.data==='editor'))currentAdminRole=r.data;
+  }catch(e){}
+}
+
+/* ============ Permisos del panel (v3.1) ============ */
+let permRows=[], permMode='local', permRpcError='';
+async function ensureOwnerEmail(){
+  try{
+    if(!config.ownerEmail&&adminSession&&adminSession.user&&adminSession.user.email){
+      config.ownerEmail=String(adminSession.user.email).toLowerCase();
+      saveLocal();
+      if(supa)await syncToSupabase();
+    } else if(!config.ownerEmail&&localAdmin){
+      config.ownerEmail='local';
+      saveLocal();
+    }
+  }catch(e){}
+}
+async function loadPermisos(){
+  if(supa&&adminSession){
+    permMode='supabase';
+    await ensureOwnerEmail();
+    try{
+      const r=await supa.rpc('list_catalog_admins');
+      if(r.error)throw r.error;
+      permRows=Array.isArray(r.data)?r.data:[];
+      const me=(adminSession.user&&adminSession.user.email||'').toLowerCase();
+      const myRow=permRows.find(x=>String(x.email||'').toLowerCase()===me);
+      isOwner=!!(myRow&&myRow.is_owner);
+      permRpcError='';
+    }catch(e){
+      permRows=[]; permRpcError=(e&&e.message)||'No se pudo listar los administradores.';
+      isOwner=false;
+    }
+  } else {
+    permMode='local';
+    permRows=(config.adminUsers||[]).map((u,i,arr)=>{
+      const sorted=arr.slice().sort((a,b)=>String(a.grantedAt||'').localeCompare(String(b.grantedAt||'')));
+      return {email:u.email,role:u.role||'admin',created_at:u.grantedAt||'',granted_by:u.grantedBy||'',is_owner:sorted[0]===u};
+    });
+    isOwner=true; permRpcError='';
+  }
+  renderPermisos();
+}
+function renderPermisos(){
+  const note=$('permModeNote');
+  if(note)note.textContent=permMode==='supabase'?'Modo Supabase: la lista vive en catalog_admins y solo el creador puede otorgar o quitar permisos.':'Modo local (sin Supabase): la lista es un registro en este navegador; el acceso real sigue siendo el PIN local.';
+  const me=$('permMe');
+  const myEmail=adminSession&&adminSession.user&&adminSession.user.email?adminSession.user.email:(localAdmin?'local (PIN)':'—');
+  if(me)me.innerHTML='Sesión: <b>'+esc(myEmail)+'</b> · Rol: <b>'+esc(currentAdminRole==='editor'?'Editor':'Administrador')+'</b>'+(isOwner?' · <b>Creador</b>':'')+(config.ownerEmail?' · Creador registrado: '+esc(config.ownerEmail):'');
+  const warn=$('permRpcWarn'); if(warn)warn.style.display=permRpcError?'':'none';
+  const errEl=$('permRpcError'); if(errEl)errEl.textContent=permRpcError;
+  const gb=$('grantPermBtn'); if(gb)gb.disabled=!isOwner;
+  const form=$('permGrantForm'); if(form)form.style.opacity=isOwner?'1':'0.55';
+  const box=$('permList'); if(!box)return;
+  if(permRpcError){box.innerHTML='<p class="text-sm text-slate-500 dark:text-slate-400">No se pudo cargar la lista de permisos.</p>';return;}
+  if(!permRows.length){box.innerHTML='<p class="text-sm text-slate-500 dark:text-slate-400">Aún no hay usuarios con permiso registrados.</p>';return;}
+  box.innerHTML=permRows.map(function(r){
+    const em=String(r.email||''); const role=String(r.role||'admin');
+    const dt=r.created_at?new Date(r.created_at).toLocaleString('es-MX'):'—';
+    const isSelf=adminSession&&adminSession.user&&adminSession.user.email&&String(adminSession.user.email).toLowerCase()===em.toLowerCase();
+    const dis=!isOwner||!!r.is_owner||isSelf;
+    return '<div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2"><div class="min-w-0"><p class="text-sm font-bold text-slate-900 dark:text-white truncate">'+esc(em)+(r.is_owner?' <span class="text-[10px] font-bold uppercase text-amber-700 dark:text-amber-400">· Creador</span>':'')+'</p><p class="text-xs text-slate-500 dark:text-slate-400">'+(role==='editor'?'Editor':'Administrador')+' · desde '+esc(dt)+(r.granted_by?' · otorgado por '+esc(r.granted_by):'')+'</p></div><button type="button" data-revoke="'+esc(em)+'" class="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-xs font-bold text-red-600 dark:text-red-400" '+(dis?'disabled style="opacity:.45"':'')+'>Quitar</button></div>';
+  }).join('');
+  box.querySelectorAll('[data-revoke]').forEach(function(b){b.onclick=function(){revokePerm(b.dataset.revoke);};});
+}
+async function grantPerm(email,role){
+  email=String(email||'').trim().toLowerCase();
+  role=(role==='editor')?'editor':'admin';
+  if(!isOwner){toast('Solo el creador puede otorgar permisos.','error');return;}
+  if(!email||email.indexOf('@')<0){toast('Escribe un correo válido.','error');return;}
+  if(supa&&adminSession){
+    try{
+      const r=await supa.rpc('grant_catalog_admin',{p_email:email,p_role:role});
+      if(r.error){toast('No se pudo otorgar: '+r.error.message,'error');return;}
+      if(typeof r.data==='string'&&r.data.indexOf('ERROR')===0){toast(r.data,'error');return;}
+      toast('Permiso otorgado a '+email+' ('+(role==='editor'?'Editor':'Administrador')+').','ok');
+    }catch(e){toast('No se pudo otorgar el permiso.','error');return;}
+  } else {
+    const list=config.adminUsers||[];
+    if(list.some(u=>String(u.email||'').toLowerCase()===email)){toast('Ese correo ya está en la lista.','error');return;}
+    list.push({email:email,role:role,grantedAt:new Date().toISOString(),grantedBy:localAdmin?'local (PIN)':(config.ownerEmail||'admin')});
+    config.adminUsers=list; await saveConfig();
+    toast('Permiso registrado (modo local). El acceso real sigue siendo con el PIN.','ok');
+  }
+  await loadPermisos();
+}
+async function revokePerm(email){
+  email=String(email||'').trim().toLowerCase();
+  if(!isOwner){toast('Solo el creador puede quitar permisos.','error');return;}
+  const row=permRows.find(r=>String(r.email||'').toLowerCase()===email);
+  if(row&&row.is_owner){toast('No se puede quitar al creador.','error');return;}
+  const meLower=adminSession&&adminSession.user&&adminSession.user.email?String(adminSession.user.email).toLowerCase():'';
+  if(meLower&&meLower===email){toast('No puedes quitarte a ti mismo.','error');return;}
+  if(supa&&adminSession){
+    try{
+      const r=await supa.rpc('revoke_catalog_admin',{p_email:email});
+      if(r.error){toast('No se pudo quitar: '+r.error.message,'error');return;}
+      if(typeof r.data==='string'&&r.data.indexOf('ERROR')===0){toast(r.data,'error');return;}
+      toast('Permiso quitado a '+email+'.','ok');
+    }catch(e){toast('No se pudo quitar el permiso.','error');return;}
+  } else {
+    config.adminUsers=(config.adminUsers||[]).filter(u=>String(u.email||'').toLowerCase()!==email);
+    await saveConfig();
+    toast('Permiso quitado (modo local).','ok');
+  }
+  await loadPermisos();
+}
+
 function refreshConnUI(){
   if(typeof refreshAuthUI==='function')refreshAuthUI();
   updateSyncInfo();
@@ -1824,6 +2068,8 @@ function applySiteIcon(){
 function applyConfigToUI(){
   document.title='Cotiza tu viaje — '+config.businessName;
   $('brandName').textContent=config.businessName; $('brandTagline').textContent=config.tagline;
+  const _fn=$('siteFooterName'); if(_fn)_fn.textContent=config.businessName;
+  applySiteTheme();
   applySiteIcon();
   const _v=$('vehicle').value; $('vehicle').value=['moto','auto','camioneta'].includes(_v)?_v:'auto';
   $('roundTrip').checked=!!config.pricing.roundTrip;
@@ -1838,14 +2084,31 @@ function adminTabHtml(tab){
   if(tab==='mapas')return '<h3 class="font-bold text-slate-900 dark:text-white mb-3">Mapas y claves</h3><div class="rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 p-3 text-xs text-slate-700 dark:text-slate-200 mb-3">Las claves se guardan en Supabase (catalog_settings, id=1, data.cotizador) y como respaldo en este navegador. <b>Nunca quedan en el archivo.</b></div><p class="text-xs text-slate-500 dark:text-slate-400 mb-3">Desde septiembre de 2026 CARTO exige clave para sus mapas raster: sin clave el mapa sale con la marca "API KEY REQUIRED". Por eso el mapa público es OpenStreetMap por defecto. La clave CARTO se pide gratis en carto.com/basemaps/apikey; restríngela por dominio en el panel de CARTO. La clave CARTO para que la vean los visitantes debe estar guardada aquí (config), porque la Edge Function solo se la entrega a los admins.</p><div class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 p-3 mb-3"><h4 class="text-xs font-bold text-slate-900 dark:text-white mb-1">Estado de claves</h4><p class="text-xs text-slate-700 dark:text-slate-200">TomTom: <b>'+(c.cotizador.tomtomKey?'Sí':'No')+'</b> · CARTO: <b>'+(cartoKey()?'Sí':'No')+'</b> · Origen: <b>'+esc(keyOrigin())+'</b></p><div class="mt-2"><button id="testKeys" class="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200" type="button">Probar claves</button></div><p id="keyTestStatus" class="text-xs text-slate-500 dark:text-slate-400 mt-1"></p></div><div class="space-y-2.5"><div><label class="'+labelCls+'">Proveedor del mapa</label><select id="fMapProvider" class="'+inputCls+'"><option value="osm" '+(c.mapProvider!=='carto'?'selected':'')+'>OpenStreetMap (sin clave, recomendado)</option><option value="carto" '+(c.mapProvider==='carto'?'selected':'')+'>CARTO (requiere clave)</option></select><p id="cartoWarn" class="text-xs font-bold text-amber-700 dark:text-amber-400 mt-1">'+((c.mapProvider==='carto'&&!cartoKey())?'Falta la clave CARTO: pégala aquí o el mapa seguirá en OpenStreetMap.':'')+'</p></div><div><label class="'+labelCls+'">Clave TomTom (Search + Routing)</label><input id="fTomtom" type="password" class="'+inputCls+'" value="'+esc(c.cotizador.tomtomKey||'')+'" placeholder="Pega tu clave TomTom"><div class="mt-1.5"><button id="testTomtom" class="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200" type="button">Probar TomTom</button></div><p id="tomtomStatus" class="text-xs text-slate-500 dark:text-slate-400"></p></div><div><label class="'+labelCls+'">Clave CARTO (para que los visitantes vean CARTO)</label><input id="fCarto" type="password" class="'+inputCls+'" value="'+esc(c.cotizador.cartoKey||'')+'" placeholder="Clave pública CARTO"></div><div><label class="'+labelCls+'">Estilo de mapa CARTO (modo claro)</label><select id="fCartoStyle" class="'+inputCls+'"><option value="voyager" '+(c.cotizador.cartoStyle==='voyager'?'selected':'')+'>Voyager</option><option value="light_all" '+(c.cotizador.cartoStyle==='light_all'?'selected':'')+'>Claro (light_all)</option><option value="dark_all" '+(c.cotizador.cartoStyle==='dark_all'?'selected':'')+'>Oscuro (dark_all)</option></select><p class="text-xs text-slate-500 dark:text-slate-400 mt-1">En modo oscuro el mapa cambia automáticamente a dark_all.</p></div><button id="testCarto" class="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200" type="button">Probar CARTO</button><p id="cartoStatus" class="text-xs text-slate-500 dark:text-slate-400"></p><div><button id="saveMapas" class="rounded-xl bg-slate-900 dark:bg-white px-4 py-2.5 text-sm font-bold text-white dark:text-slate-900" type="button">Guardar claves y estilo</button></div></div>';
   if(tab==='conexion'){const conn=siteConnection();return '<h3 class="font-bold text-slate-900 dark:text-white mb-3">Conexión Supabase</h3><div class="rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 p-3 text-xs text-slate-700 dark:text-slate-200 mb-3">La URL y la anon key se guardan <b>solo</b> en localStorage (<code>cotizador.siteConnection</code>). La anon key es pública por diseño de Supabase. <b>Jamás pegues una service_role.</b></div><div class="space-y-2.5"><div><label class="'+labelCls+'">SUPABASE_URL</label><input id="fSbUrl" class="'+inputCls+'" value="'+esc(conn.SUPABASE_URL)+'" placeholder="https://tu-proyecto.supabase.co"></div><div><label class="'+labelCls+'">SUPABASE_ANON_KEY</label><input id="fSbKey" type="password" class="'+inputCls+'" value="'+esc(conn.SUPABASE_ANON_KEY)+'" placeholder="Clave pública (anon)"></div><div class="flex flex-wrap gap-2"><button id="saveConn" class="rounded-xl bg-slate-900 dark:bg-white px-4 py-2.5 text-sm font-bold text-white dark:text-slate-900" type="button">Conectar / Probar conexión</button><button id="disconnectConn" class="rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm font-bold text-slate-700 dark:text-slate-200" type="button">Desconectar</button></div><p id="connStatus" class="text-xs text-slate-500 dark:text-slate-400"></p><p id="syncInfo" class="text-xs text-slate-500 dark:text-slate-400"></p></div>';}
   if(tab==='seguridad')return '<h3 class="font-bold text-slate-900 dark:text-white mb-3">Seguridad</h3><div class="space-y-2.5 mb-4"><h4 class="text-xs font-bold text-slate-900 dark:text-white">Foto de perfil del administrador</h4><div class="flex items-start gap-3"><span class="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900"><img id="fAvatarPreview" class="h-12 w-12 rounded-full object-cover" src="'+esc(c.adminAvatar||'')+'" alt="Foto de perfil" '+((c.adminAvatar||'')?'':'style="display:none"')+'><span id="fAvatarInitial" class="text-base font-black" '+((c.adminAvatar||'')?'style="display:none"':'')+'>'+esc(adminInitial())+'</span></span><div class="flex-1 space-y-2"><input id="fAvatarFile" type="file" accept="image/png,image/jpeg,image/svg+xml" class="'+inputCls+'"><input id="fAvatarUrl" class="'+inputCls+'" value="" placeholder="o pega una URL de imagen https://…"><div class="flex flex-wrap gap-2"><button id="saveAvatar" class="rounded-lg bg-slate-900 dark:bg-white px-3 py-1.5 text-xs font-bold text-white dark:text-slate-900" type="button">Guardar foto de perfil</button><button id="removeAvatar" class="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200" type="button">Quitar foto</button></div><p class="text-xs text-slate-500 dark:text-slate-400">Se reduce a 128×128. Se muestra en el encabezado cuando hay sesión.</p></div></div></div>'+(isConnected()?'<div class="space-y-2.5"><div><label class="'+labelCls+'">Nueva contraseña (Supabase Auth)</label><input id="fNewPass" type="password" class="'+inputCls+'" placeholder="Mínimo 6 caracteres"></div><button id="changePass" class="rounded-xl bg-slate-900 dark:bg-white px-4 py-2.5 text-sm font-bold text-white dark:text-slate-900" type="button">Cambiar contraseña</button></div>':'<p class="text-sm text-slate-500 dark:text-slate-400">Sin Supabase, la seguridad es el PIN local.</p>')+'<h3 class="font-bold text-slate-900 dark:text-white mt-5 mb-2">PIN local (modo sin Supabase)</h3><div class="space-y-2.5"><div><label class="'+labelCls+'">Nuevo PIN local</label><input id="fNewPin" type="password" inputmode="numeric" class="'+inputCls+'" placeholder="Nuevo PIN"></div><button id="changePin" class="rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm font-bold text-slate-700 dark:text-slate-200" type="button">Cambiar PIN local</button><p class="text-xs text-slate-500 dark:text-slate-400">Al conectar Supabase, el PIN queda desactivado y manda el inicio de sesión con correo y contraseña.</p></div>';
+  if(tab==='personalizacion'){const th=themeCfg();return '<h3 class="font-bold text-slate-900 dark:text-white mb-3">Personalización del sitio</h3>'
+  +'<div class="space-y-2.5"><div><label class="'+labelCls+'">Modo</label><select id="fThemeMode" class="'+inputCls+'">'+['light','dark','system'].map(function(m){return '<option value="'+m+'"'+(th.mode===m?' selected':'')+'>'+({light:'Claro',dark:'Oscuro',system:'Sistema (según el dispositivo)'})[m]+'</option>';}).join('')+'</select></div>'
+  +'<div><label class="'+labelCls+'">Tema</label><div class="grid grid-cols-2 sm:grid-cols-3 gap-2">'+Object.keys(THEME_PRESETS).map(function(k){const pr=THEME_PRESETS[k];return '<button type="button" data-preset="'+k+'" class="flex items-center gap-2 rounded-xl border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm font-bold text-slate-700 dark:text-slate-200"><span class="h-5 w-5 shrink-0 rounded-full border border-slate-300" style="background:'+pr.primary+'"></span>'+({grafito:'Grafito',vino:'Vino',esmeralda:'Esmeralda',azul:'Azul',ambar:'Ámbar',violeta:'Violeta'})[k]+'</button>';}).join('')+'</div></div>'
+  +'<div class="grid grid-cols-2 gap-2"><div><label class="'+labelCls+'">Color primario</label><input id="fThemePrimary" type="color" class="'+inputCls+'" value="'+esc(th.primary)+'"></div><div><label class="'+labelCls+'">Color de acento</label><input id="fThemeAccent" type="color" class="'+inputCls+'" value="'+esc(th.accent)+'"></div></div>'
+  +'<div><label class="'+labelCls+'">Tipografía del sitio</label><select id="fThemeFont" class="'+inputCls+'">'+['Inter','Sistema','Serif','Mono'].map(function(f){return '<option'+(th.font===f?' selected':'')+'>'+f+'</option>';}).join('')+'</select></div>'
+  +'<div class="flex flex-wrap gap-2"><button id="saveTheme" class="rounded-xl bg-slate-900 dark:bg-white px-4 py-2.5 text-sm font-bold text-white dark:text-slate-900" type="button">Guardar personalización</button><button id="resetTheme" class="rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm font-bold text-slate-700 dark:text-slate-200" type="button">Restablecer tema</button></div>'
+  +'<p class="text-xs text-slate-500 dark:text-slate-400">El tema se aplica a todo el sitio (encabezado, botones, total de la tarifa, pestañas y rutas) con contraste automático: si el color primario es claro, el texto sobre él es oscuro, y viceversa. El botón de sol/luna del encabezado sigue cambiando claro/oscuro; si el modo es Sistema, al usarlo pasa a manual.</p></div>';}
+  if(tab==='permisos')return '<h3 class="font-bold text-slate-900 dark:text-white mb-3">Permisos del panel</h3>'
+  +'<p id="permModeNote" class="text-xs text-slate-500 dark:text-slate-400 mb-2"></p>'
+  +'<p id="permMe" class="text-xs text-slate-700 dark:text-slate-200 mb-3"></p>'
+  +'<div id="permRpcWarn" class="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 p-3 text-xs text-slate-700 dark:text-slate-200 mb-3" style="display:none"><b>No se pudieron cargar los permisos desde Supabase.</b><br><span id="permRpcError"></span><br>Ejecuta el archivo <b>supabase-admin.sql actualizado</b> en Supabase &gt; SQL Editor &gt; New query &gt; Run (con tu correo en TU_CORREO_AQUI).<div class="mt-2 flex flex-wrap gap-2"><button id="copyPermSqlBtn" class="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200" type="button">Copiar instrucciones</button><button id="refreshPermBtn" class="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200" type="button">Reintentar</button></div></div>'
+  +'<div id="permList" class="space-y-2"><p class="text-sm text-slate-500 dark:text-slate-400">Cargando permisos…</p></div>'
+  +'<div id="permGrantForm" class="mt-4 space-y-2.5"><h4 class="text-xs font-bold text-slate-900 dark:text-white">Otorgar permiso</h4><div><label class="'+labelCls+'">Correo del usuario</label><input id="permEmail" type="email" class="'+inputCls+'" placeholder="usuario@ejemplo.com"></div><div><label class="'+labelCls+'">Rol</label><select id="permRole" class="'+inputCls+'"><option value="admin">Administrador (todo el panel)</option><option value="editor">Editor (solo Negocio, Tarifas, Ticket e Historial)</option></select></div><button id="grantPermBtn" class="rounded-xl bg-slate-900 dark:bg-white px-4 py-2.5 text-sm font-bold text-white dark:text-slate-900" type="button">Otorgar permiso</button></div>'
+  +'<p class="text-xs text-slate-500 dark:text-slate-400 mt-3">El usuario debe crear antes su cuenta en Supabase &gt; Authentication &gt; Users (o, en modo local, el permiso es solo un registro: el acceso real sigue siendo con el PIN). Solo el creador puede otorgar y quitar permisos; los demás administradores ven esta lista en solo lectura.</p>';
   if(tab==='ticket')return ticketAdminHtml();
   if(tab==='historial')return '<h3 class="font-bold text-slate-900 dark:text-white mb-3">Historial de cotizaciones</h3>'+historyHtml();
   return '';
 }
 function renderAdminTab(tab){
+  /* v3.1: los editores solo ven Negocio, Tarifas, Ticket e Historial. */
+  if(currentAdminRole==='editor'&&EDITOR_TABS.indexOf(tab)<0){toast('Tu rol de Editor no tiene acceso a esa sección del panel.','error');tab='negocio';}
   activeTab=tab;
   document.querySelectorAll('#adminTabs .tab-btn').forEach(b=>{
     const on=b.dataset.tab===tab;
+    b.style.display=(currentAdminRole==='editor'&&EDITOR_TABS.indexOf(b.dataset.tab)<0)?'none':'';
     b.classList.toggle('bg-slate-900',on); b.classList.toggle('text-white',on); b.classList.toggle('dark:bg-white',on); b.classList.toggle('dark:text-slate-900',on);
   });
   $('adminContent').innerHTML=adminTabHtml(tab);
@@ -1963,7 +2226,7 @@ function bindAdminTab(tab){
         refreshConnUI(); await syncFromSupabase(); applyConfigToUI();
       } else {$('connStatus').textContent='No se pudo crear el cliente Supabase. Revisa la URL.';}
     };
-    $('disconnectConn').onclick=()=>{localStorage.removeItem(LS_CONN);supa=null;adminSession=null;localAdmin=false;refreshConnUI();toast('Supabase desconectado (solo este navegador).','');};
+    $('disconnectConn').onclick=()=>{localStorage.removeItem(LS_CONN);supa=null;adminSession=null;localAdmin=false;currentAdminRole='admin';isOwner=false;try{localStorage.removeItem(LS_AUTH_CACHE);localStorage.removeItem(LS_LOCAL_ADMIN);}catch(e){}refreshConnUI();toast('Supabase desconectado (solo este navegador).','');};
     updateSyncInfo();
   }
   if(tab==='seguridad'){
@@ -1983,6 +2246,31 @@ function bindAdminTab(tab){
     if(svAv)svAv.onclick=async()=>{const u=fAvUrl?fAvUrl.value.trim():''; if(pendingAvatar===null&&!u){toast('Elige una foto o pega una URL primero.','error');return;} config.adminAvatar=pendingAvatar!==null?pendingAvatar:u; try{if(config.adminAvatar)localStorage.setItem(LS_AVATAR,config.adminAvatar); else localStorage.removeItem(LS_AVATAR);}catch(e){} pendingAvatar=null; await saveConfig(); refreshAuthUI(); renderAdminTab('seguridad'); toast('Foto de perfil guardada.','ok');};
     const rmAv=$('removeAvatar');
     if(rmAv)rmAv.onclick=async()=>{config.adminAvatar=''; try{localStorage.removeItem(LS_AVATAR);}catch(e){} pendingAvatar=null; if(fAvFile)fAvFile.value=''; if(fAvUrl)fAvUrl.value=''; await saveConfig(); refreshAuthUI(); renderAdminTab('seguridad'); toast('Foto de perfil quitada.','ok');};
+  }
+  if(tab==='personalizacion'){
+    const th=themeCfg();
+    const setPresetUI=function(){
+      document.querySelectorAll('[data-preset]').forEach(function(b){const on=themeCfg().preset===b.dataset.preset;b.style.outline=on?'2px solid var(--site-primary)':'none';});
+    };
+    setPresetUI();
+    document.querySelectorAll('[data-preset]').forEach(function(b){b.onclick=function(){
+      const pr=THEME_PRESETS[b.dataset.preset]; if(!pr)return;
+      config.theme=Object.assign({},themeCfg(),{preset:b.dataset.preset,primary:pr.primary,accent:pr.accent});
+      const p1=$('fThemePrimary'); if(p1)p1.value=pr.primary; const p2=$('fThemeAccent'); if(p2)p2.value=pr.accent;
+      applySiteTheme(); saveLocal(); setPresetUI();
+    };});
+    const m=$('fThemeMode'); if(m)m.onchange=function(){config.theme=Object.assign({},themeCfg(),{mode:m.value}); applySiteTheme(); saveLocal();};
+    const p1=$('fThemePrimary'); if(p1)p1.oninput=function(){config.theme=Object.assign({},themeCfg(),{preset:'personalizado',primary:p1.value}); applySiteTheme(); saveLocal(); setPresetUI();};
+    const p2=$('fThemeAccent'); if(p2)p2.oninput=function(){config.theme=Object.assign({},themeCfg(),{accent:p2.value}); applySiteTheme(); saveLocal();};
+    const f=$('fThemeFont'); if(f)f.onchange=function(){config.theme=Object.assign({},themeCfg(),{font:f.value}); applySiteTheme(); saveLocal();};
+    const sv=$('saveTheme'); if(sv)sv.onclick=async()=>{await saveConfig(); renderAdminTab('personalizacion');};
+    const rs=$('resetTheme'); if(rs)rs.onclick=async()=>{config.theme=JSON.parse(JSON.stringify(DEFAULTS.theme)); applySiteTheme(); await saveConfig(); renderAdminTab('personalizacion'); toast('Tema restablecido.','ok');};
+  }
+  if(tab==='permisos'){
+    loadPermisos();
+    const gb=$('grantPermBtn'); if(gb)gb.onclick=async()=>{await grantPerm($('permEmail').value,$('permRole').value); const pe=$('permEmail'); if(pe)pe.value='';};
+    const cp=$('copyPermSqlBtn'); if(cp)cp.onclick=async()=>{const txt='Ejecuta supabase-admin.sql actualizado en Supabase > SQL Editor > New query > Run, con tu correo en TU_CORREO_AQUI.'; try{await navigator.clipboard.writeText(txt); toast('Instrucciones copiadas.','ok');}catch(e){toast(txt,'');}};
+    const rp=$('refreshPermBtn'); if(rp)rp.onclick=()=>loadPermisos();
   }
   if(tab==='ticket'){
     const tk=ticketCfg();
@@ -2048,14 +2336,16 @@ async function tryAdminLogin(){
     if(rpcErr){toast('No se pudo verificar el rol (RPC is_catalog_admin): '+rpcErr.message,'error');return;}
     if(!isAdmin){toast('Esa cuenta no tiene rol de administrador.','error');await supa.auth.signOut();return;}
     adminSession=data.session||data; localAdmin=false;
+    authResolved=true; await fetchMyRole(); saveAuthCache();
     $('loginBox').classList.add('hidden'); $('adminPanel').classList.remove('hidden');
     refreshConnUI(); await syncFromSupabase(); await loadEdgeKeys(); applyConfigToUI(); renderAdminTab('negocio');
     toast('Sesión iniciada como administrador.','ok');
   } else {
     const stored=localStorage.getItem(LS_PIN), v=$('pinInput').value.trim();
-    if(!stored){ if(v.length<4){toast('Define un PIN local de al menos 4 caracteres.','error');return;} localStorage.setItem(LS_PIN,v); localAdmin=true; }
+    if(!stored){ if(v.length<4){toast('Define un PIN local de al menos 4 caracteres.','error');return;} localStorage.setItem(LS_PIN,v); localAdmin=true; try{localStorage.setItem(LS_LOCAL_ADMIN,'1');}catch(e){} currentAdminRole='admin'; isOwner=true; authResolved=true; if(!config.ownerEmail){config.ownerEmail='local'; saveLocal();} }
     else if(v!==stored){ toast('PIN incorrecto.','error'); return; }
     else localAdmin=true;
+    try{localStorage.setItem(LS_LOCAL_ADMIN,'1');}catch(e){} currentAdminRole='admin'; isOwner=true; authResolved=true;
     $('loginBox').classList.add('hidden'); $('adminPanel').classList.remove('hidden');
     refreshConnUI(); renderAdminTab('negocio'); toast('Sesión local con PIN.','ok');
   }
@@ -2063,6 +2353,8 @@ async function tryAdminLogin(){
 async function logoutAdmin(){
   if(supa)try{await supa.auth.signOut();}catch(e){}
   clearEdgeKeys();
+  try{localStorage.removeItem(LS_AUTH_CACHE); localStorage.removeItem(LS_LOCAL_ADMIN);}catch(e){}
+  cachedAuthEmail=''; cachedAuthAvatar=''; currentAdminRole='admin'; isOwner=false; authResolved=true;
   adminSession=null; localAdmin=false;
   $('adminPanel').classList.add('hidden'); $('loginBox').classList.remove('hidden');
   refreshConnUI(); toast('Sesión cerrada.','');
@@ -2087,10 +2379,16 @@ function useGps(target){
 
 /* ============ Inicio ============ */
 document.addEventListener('DOMContentLoaded',async()=>{
+  /* v3.1: primero pinta lo local (tema, nombre y sesión en caché) SIN
+     esperar a Supabase; la verificación real viene después y manda. */
   initTheme();
+  restoreLocalAdmin();
+  paintOptimisticAuth();
+  applyConfigToUI();
   initSupabase();
-  if(supa){try{const {data}=await supa.auth.getSession(); if(data&&data.session){const {data:isAdmin}=await supa.rpc('is_catalog_admin'); if(isAdmin)adminSession=data.session;}}catch(e){}}
-  refreshConnUI(); applyConfigToUI(); renderSocial(); renderFrequent(); renderStops(); renderItinerary(); updateFare(); initMap();
+  if(supa){try{const {data}=await supa.auth.getSession(); if(data&&data.session){const {data:isAdmin}=await supa.rpc('is_catalog_admin'); if(isAdmin){adminSession=data.session; await fetchMyRole(); saveAuthCache();}}}catch(e){}}
+  authResolved=true;
+  refreshConnUI(); renderSocial(); renderFrequent(); renderStops(); renderItinerary(); updateFare(); initMap();
   if(supa){const _applied=await syncFromSupabase(); if(adminSession)await loadEdgeKeys(); if(_applied)applyConfigToUI(); refreshAuthUI();}
   // Buscadores
   $('destInput').addEventListener('input',debouncedSearchDest);
