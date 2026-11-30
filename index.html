@@ -57,6 +57,7 @@ v2.9 (2026-11-30): búsqueda predictiva (primera pasada en paralelo + segunda en
 v3.0 (2026-11-30): botón "Editar diseño del ticket" solo en Admin > Ticket (fuera del modal público); origen y destino vacíos al cargar, sin punto de partida prellenado, botón "Restablecer" limpia ambos; tráfico de TomTom solo en el cálculo de la llegada, sin capa ni menciones visibles; hasta 3 rutas a elegir con tarjetas y selección en el mapa (TomTom maxAlternatives=3, OSRM alternatives=true).
 v3.1 (2026-11-30): sin parpadeo al recargar (área de autenticación oculta hasta resolver la sesión + caché optimista de sesión y PIN local persistente; nombre y tema aplicados por scripts inline en <head> y tras el encabezado, antes del primer pintado); módulo Personalización (Admin > Personalización: modo claro/oscuro/sistema, 6 temas, colores y tipografía, variables CSS y contraste por luminancia); módulo Permisos (Admin > Permisos: creador = admin más antiguo, roles Administrador/Editor, RPCs security definer en supabase-admin.sql; en local la lista vive en config.adminUsers). Tarifas sin cambios: total del ejemplo $35.00.
 v3.2 (2026-11-30): enlaces cortos de Google Maps (maps.app.goo.gl) SÍ se resuelven con la cadena Jina Reader -> AllOrigins raw -> fetch directo (el fetch directo solo fallaba porque maps.app.goo.gl no envía CORS); caso de Anahi https://maps.app.goo.gl/EhxY5cB57zTgXUQ68 -> 19.080817, -104.285551. applyMapLink con guarda contra doble pulsación (un solo toast) y pista fija #mapLinkHint con botón para abrir el enlace si todo falla.
+v3.3 (2026-11-30): efecto de carga (spinner) en vez del toast al resolver un enlace pegado; enlaces de Apple Maps (iOS) ya funcionan: parseMapUrl clasifica maps.apple/p/ como corto y lee coordinate=/address=/name= de los enlaces largos de Apple; caso de Anahi https://maps.apple/p/Vmj6qB4Z4qJ~MM -> 19.087439, -104.295746 (Boulevard Miguel de la Madrid). La pista de error y el botón de abrir ya dicen el proveedor correcto (Apple Maps / Google Maps).
 -->
 <head>
 <meta charset="UTF-8">
@@ -100,6 +101,9 @@ tailwind.config = {
 .route-dash{stroke-dasharray:6 5;animation:dashMove 24s linear infinite}
 @keyframes dashMove{to{stroke-dashoffset:-1000}}
 @keyframes pulseRing{0%{transform:scale(.95);opacity:.7}50%{transform:scale(1.3);opacity:.2}100%{transform:scale(.95);opacity:.7}}
+@keyframes linkSpin{to{transform:rotate(360deg)}}
+/* v3.3: spinner del efecto de carga al resolver un enlace pegado. */
+.link-spinner{display:inline-block;width:14px;height:14px;border-radius:9999px;border:2px solid rgba(148,163,184,.45);border-top-color:var(--site-accent,#059669);animation:linkSpin .8s linear infinite;vertical-align:-2px}
 .pulse-effect{animation:pulseRing 2.4s cubic-bezier(.4,0,.6,1) infinite}
 .marker-a,.marker-b{display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;border-radius:9999px;box-shadow:0 2px 8px rgba(15,23,42,.35)}
 .marker-a{width:26px;height:26px;background:#fff;color:#0f172a;border:3px solid #0f172a}
@@ -265,6 +269,7 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 </select>
 <button id="useLinkBtn" class="rounded-lg bg-slate-900 dark:bg-white px-4 py-2 text-sm font-bold text-white dark:text-slate-900 hover:bg-slate-800 transition" type="button">Usar enlace</button>
 </div>
+<div id="mapLinkLoading" class="hidden mt-2 items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200"><span class="link-spinner"></span><span id="mapLinkLoadingText">Resolviendo tu enlace…</span></div>
 <p class="mt-1.5 text-[11px] leading-snug text-slate-500 dark:text-slate-400">Pídele al pasajero que te comparta su ubicación por WhatsApp (Google Maps &gt; Compartir &gt; Copiar enlace, o Apple Maps &gt; Compartir) y pégala aquí. También acepta coordenadas como <span class="font-mono">19.1024, -104.3411</span>.</p>
 <div id="mapLinkHint" class="hidden mt-2 rounded-xl border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/40 p-3 text-xs text-red-800 dark:text-red-200">No se pudo resolver el enlace corto. Ábrelo en Google Maps y copia la dirección larga, o pega las coordenadas (ej. <span class="font-mono">19.080817, -104.285551</span>). <button id="mapLinkOpenBtn" class="mt-2 rounded-lg border border-red-300 dark:border-red-700 px-3 py-1.5 text-xs font-bold text-red-800 dark:text-red-200" type="button">Abrir el enlace en Google Maps</button></div>
 </div>
@@ -454,7 +459,7 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 </aside>
 </div>
 </main>
-<footer class="pb-8 text-center text-xs text-slate-500 dark:text-slate-400"><span id="siteFooterName"></span> · Cotizador de Viajes v3.2 · Los precios se confirman en Admin.</footer>
+<footer class="pb-8 text-center text-xs text-slate-500 dark:text-slate-400"><span id="siteFooterName"></span> · Cotizador de Viajes v3.3 · Los precios se confirman en Admin.</footer>
 <script>
 /* v3.1: pinta el nombre guardado en el pie sin esperar a los scripts grandes. */
 (function(){try{var c=JSON.parse(localStorage.getItem('cotizador.config.v2')||'null');var f=document.getElementById('siteFooterName');if(f&&c&&c.businessName)f.textContent=c.businessName;}catch(e){}})();
@@ -967,8 +972,8 @@ function parseMapUrl(input){
   if(!raw) return {error:'Pega un enlace de Google Maps o Apple Maps, o unas coordenadas.'};
   let source='generic';
   if(/google\.com|maps\.app\.goo\.gl|goo\.gl/i.test(raw)) source='google';
-  else if(/apple\.com/i.test(raw)) source='apple';
-  if(/maps\.app\.goo\.gl|goo\.gl\/maps/i.test(raw)) return {short:true, source, raw};
+  else if(/apple/i.test(raw)) source='apple';
+  if(/maps\.app\.goo\.gl|goo\.gl\/maps|maps\.apple\/p\//i.test(raw)) return {short:true, source, raw};
   let m=raw.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
   if(m) return {type:'coords', lat:parseFloat(m[1]), lng:parseFloat(m[2]), source};
   m=raw.match(/@(-?\d+\.\d+),\s*(-?\d+\.\d+)/);
@@ -976,10 +981,16 @@ function parseMapUrl(input){
   try{
     const u=new URL(/^https?:\/\//i.test(raw)?raw:'https://x/'+raw);
     const q=u.searchParams;
+    const coord=q.get('coordinate');
+    if(coord){const p=String(coord).replace(/%2C/gi,',').split(','); if(p.length===2&&isFinite(+p[0])&&isFinite(+p[1])) return {type:'coords', lat:+p[0], lng:+p[1], source};}
     const ll=q.get('ll');
     if(ll){const p=ll.split(','); if(p.length===2&&isFinite(+p[0])&&isFinite(+p[1])) return {type:'coords', lat:+p[0], lng:+p[1], source};}
     const center=q.get('center');
     if(center){const p=center.split(','); if(p.length===2&&isFinite(+p[0])&&isFinite(+p[1])) return {type:'coords', lat:+p[0], lng:+p[1], source};}
+    if(source==='apple'){
+      const nm=q.get('name'), ad=q.get('address');
+      if(nm||ad) return {type:'address', address:[nm,ad].filter(Boolean).join(', '), source};
+    }
     const qq=q.get('q')||q.get('query')||q.get('destination')||q.get('daddr')||q.get('saddr')||q.get('address');
     if(qq){
       const cm=qq.trim().match(/^(-?\d{1,3}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)$/);
@@ -991,7 +1002,7 @@ function parseMapUrl(input){
   if(m) return {type:'coords', lat:+m[1], lng:+m[2], source};
   m=raw.match(/(-?\d{1,2}\.\d{4,})\s*,\s*(-?\d{1,3}\.\d{4,})/);
   if(m) return {type:'coords', lat:+m[1], lng:+m[2], source};
-  return {error:'No se reconocieron coordenadas ni dirección en el enlace. Ejemplos válidos: https://www.google.com/maps/place/.../@19.1024,-104.3411,17z · https://maps.apple.com/?ll=19.1024,-104.3411 · 19.1024, -104.3411'};
+  return {error:'No se reconocieron coordenadas ni dirección en el enlace. Ejemplos válidos: https://www.google.com/maps/place/.../@19.1024,-104.3411,17z · https://maps.apple.com/place?coordinate=19.1024,-104.3411 · https://maps.apple/p/… · 19.1024, -104.3411'};
 }
 window.parseMapUrl=parseMapUrl;
 /* ============ Resolver enlaces cortos (v3.2) ============ */
@@ -1006,16 +1017,22 @@ window.parseMapUrl=parseMapUrl;
 let linkResolving=false;
 function _coordsFromText(text){
   const t=String(text||'');
+  const src=/apple/i.test(t)?'apple':'google';
   let m=t.match(/@(-?\d{1,3}\.\d+),\s*\+?(-?\d{1,3}\.\d+)/);
-  if(m) return {type:'coords', lat:+m[1], lng:+m[2], source:'google'};
+  if(m) return {type:'coords', lat:+m[1], lng:+m[2], source:src};
   m=t.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
-  if(m) return {type:'coords', lat:+m[1], lng:+m[2], source:'google'};
+  if(m) return {type:'coords', lat:+m[1], lng:+m[2], source:src};
+  /* coordinate=19.087439,-104.295746 (Apple) y con %2C en el texto de Jina. */
+  m=t.match(/coordinate=(-?\d{1,3}\.\d{4,})(?:%2C|,)\s*(-?\d{1,3}\.\d{4,})/i);
+  if(m){const lat=+m[1], lng=+m[2];
+    if(isFinite(lat)&&isFinite(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180)
+      return {type:'coords', lat, lng, source:src};}
   /* "19.080817, -104.285551" (también con el "+-" que Google pone en la
      URL final: "19.080817,+-104.285551"). Con validación de rango. */
   m=t.match(/(-?\d{1,3}\.\d{4,})\s*,\s*\+?(-?\d{1,3}\.\d{4,})/);
   if(m){const lat=+m[1], lng=+m[2];
     if(isFinite(lat)&&isFinite(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180)
-      return {type:'coords', lat, lng, source:'google'};}
+      return {type:'coords', lat, lng, source:src};}
   return null;
 }
 function _finalUrlFromText(text){
@@ -1064,51 +1081,89 @@ async function resolveShortLink(raw){
       if(!p.error&&!p.short) return p;
     }
   }catch(e){}
-  return {error:'No se pudo resolver el enlace corto. Ábrelo en Google Maps y copia la dirección larga, o pega las coordenadas (ej. 19.080817, -104.285551).'};
+  const apple=/apple/i.test(clean);
+  return {error: apple
+    ? 'No se pudo resolver el enlace corto. Ábrelo en Apple Maps y copia la dirección larga, o pega las coordenadas (ej. 19.087439, -104.295746).'
+    : 'No se pudo resolver el enlace corto. Ábrelo en Google Maps y copia la dirección larga, o pega las coordenadas (ej. 19.080817, -104.285551).'};
 }
 window.resolveShortLink=resolveShortLink;
-function showMapLinkHint(raw){
+function showMapLinkHint(raw, source){
   const hint=$('mapLinkHint'); if(!hint)return;
+  const apple=source==='apple';
+  hint.innerHTML=(apple
+    ? 'No se pudo resolver el enlace corto. Ábrelo en Apple Maps y copia la dirección larga, o pega las coordenadas (ej. <span class="font-mono">19.087439, -104.295746</span>). '
+    : 'No se pudo resolver el enlace corto. Ábrelo en Google Maps y copia la dirección larga, o pega las coordenadas (ej. <span class="font-mono">19.080817, -104.285551</span>). ')
+    + '<button id="mapLinkOpenBtn" class="mt-2 rounded-lg border border-red-300 dark:border-red-700 px-3 py-1.5 text-xs font-bold text-red-800 dark:text-red-200" type="button">Abrir el enlace en '+(apple?'Apple Maps':'Google Maps')+'</button>';
   hint.classList.remove('hidden');
   const b=$('mapLinkOpenBtn'); if(b)b.onclick=()=>window.open(raw,'_blank');
 }
 function clearMapLinkHint(){const hint=$('mapLinkHint'); if(hint)hint.classList.add('hidden');}
+/* v3.3: efecto de carga al resolver un enlace pegado, en vez del aviso
+   anterior: spinner en el botón, campo deshabilitado,
+   fila #mapLinkLoading visible y placeholder temporal "Resolviendo
+   ubicación…" en el campo de destino/origen elegido. */
+let _origPlaceholders=null;
+function setMapLinkLoading(on, source){
+  const btn=$('useLinkBtn'), inp=$('mapLinkInput'), row=$('mapLinkLoading'), txt=$('mapLinkLoadingText');
+  const provider=source==='apple'?'Apple Maps':source==='google'?'Google Maps':'el enlace';
+  if(btn){btn.disabled=!!on; btn.innerHTML=on?'<span class="link-spinner"></span> Resolviendo…':'Usar enlace';}
+  if(inp)inp.disabled=!!on;
+  if(row){row.classList.toggle('hidden',!on); row.classList.toggle('flex',!!on);}
+  if(txt&&on)txt.textContent='Resolviendo tu enlace de '+provider+'…';
+  const target=$('mapLinkTarget')?$('mapLinkTarget').value:'dest';
+  const field=target==='origin'?$('originInput'):$('destInput');
+  if(field){
+    if(on){
+      if(!_origPlaceholders)_origPlaceholders={origin:$('originInput').placeholder, dest:$('destInput').placeholder};
+      field.placeholder='Resolviendo ubicación…';
+    } else if(_origPlaceholders){
+      $('originInput').placeholder=_origPlaceholders.origin;
+      $('destInput').placeholder=_origPlaceholders.dest;
+      _origPlaceholders=null;
+    }
+  }
+}
 async function applyMapLink(){
-  /* v3.2: guarda contra doble pulsación (botón + Enter mientras el
-     primero sigue pendiente): una sola resolución y un solo toast. */
+  /* v3.3: la guarda linkResolving contra doble pulsación se conserva;
+     el toast de "Resolviendo…" se sustituye por el efecto de carga. */
   if(linkResolving)return;
   const raw=$('mapLinkInput').value.trim();
   const target=$('mapLinkTarget').value; /* 'dest' | 'origin' */
   if(!raw){toast('Pega primero el enlace o las coordenadas.','error');return;}
+  const provider=/apple/i.test(raw)?'apple':'google';
   let res=parseMapUrl(raw);
+  let loading=false;
   if(res.short){
-    linkResolving=true;
-    const btn=$('useLinkBtn'); if(btn)btn.disabled=true;
+    linkResolving=true; loading=true;
+    setMapLinkLoading(true, res.source||provider);
     clearMapLinkHint();
-    toast('Resolviendo enlace corto…','');
     try{res=await resolveShortLink(raw);}
-    finally{linkResolving=false; if(btn)btn.disabled=false;}
+    finally{linkResolving=false;}
   }
-  if(res.error){showMapLinkHint(raw); toast(res.error,'error'); return;}
-  clearMapLinkHint();
-  const label=target==='origin'?'Origen':'Destino';
-  if(res.type==='coords'){
-    if(target==='origin'){setOrigin(res.lat,res.lng,null); await reverseGeocode(res.lat,res.lng,'origin');}
-    else {setDestination(res.lat,res.lng,null); await reverseGeocode(res.lat,res.lng,'dest');}
-    await computeRoute();
-    const addr=target==='origin'?originPoint.address:destPoint.address;
-    toast(label+': '+addr+' (desde enlace de '+(res.source==='apple'?'Apple Maps':res.source==='google'?'Google Maps':'enlace')+').','ok');
-  } else if(res.type==='address'){
-    toast('Buscando la dirección del enlace…','');
-    try{
-      const list=await searchNominatim(res.address);
-      if(!list||!list.length){toast('No se encontró la dirección del enlace: '+res.address,'error');return;}
-      const r=list[0];
-      if(target==='origin'){setOrigin(r.lat,r.lng,r.label);}
-      else {setDestination(r.lat,r.lng,r.label);}
+  try{
+    if(res.error){showMapLinkHint(raw, provider); toast(res.error,'error'); return;}
+    clearMapLinkHint();
+    const label=target==='origin'?'Origen':'Destino';
+    if(res.type==='coords'){
+      if(target==='origin'){setOrigin(res.lat,res.lng,null); await reverseGeocode(res.lat,res.lng,'origin');}
+      else {setDestination(res.lat,res.lng,null); await reverseGeocode(res.lat,res.lng,'dest');}
       await computeRoute();
-      toast(label+': '+r.label+' (desde enlace de '+(res.source==='apple'?'Apple Maps':res.source==='google'?'Google Maps':'enlace')+').','ok');
-    }catch(e){toast('No se pudo buscar la dirección del enlace. Revisa tu conexión.','error');}
+      const addr=target==='origin'?originPoint.address:destPoint.address;
+      toast(label+': '+addr+' (desde enlace de '+(res.source==='apple'?'Apple Maps':res.source==='google'?'Google Maps':'enlace')+').','ok');
+    } else if(res.type==='address'){
+      if(!loading)toast('Buscando la dirección del enlace…','');
+      try{
+        const list=await searchNominatim(res.address);
+        if(!list||!list.length){toast('No se encontró la dirección del enlace: '+res.address,'error');return;}
+        const r=list[0];
+        if(target==='origin'){setOrigin(r.lat,r.lng,r.label);}
+        else {setDestination(r.lat,r.lng,r.label);}
+        await computeRoute();
+        toast(label+': '+r.label+' (desde enlace de '+(res.source==='apple'?'Apple Maps':res.source==='google'?'Google Maps':'enlace')+').','ok');
+      }catch(e){toast('No se pudo buscar la dirección del enlace. Revisa tu conexión.','error');}
+    }
+  } finally {
+    if(loading)setMapLinkLoading(false);
   }
 }
 
