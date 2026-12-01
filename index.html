@@ -58,6 +58,7 @@ v3.0 (2026-11-30): botón "Editar diseño del ticket" solo en Admin > Ticket (fu
 v3.1 (2026-11-30): sin parpadeo al recargar (área de autenticación oculta hasta resolver la sesión + caché optimista de sesión y PIN local persistente; nombre y tema aplicados por scripts inline en <head> y tras el encabezado, antes del primer pintado); módulo Personalización (Admin > Personalización: modo claro/oscuro/sistema, 6 temas, colores y tipografía, variables CSS y contraste por luminancia); módulo Permisos (Admin > Permisos: creador = admin más antiguo, roles Administrador/Editor, RPCs security definer en supabase-admin.sql; en local la lista vive en config.adminUsers). Tarifas sin cambios: total del ejemplo $35.00.
 v3.2 (2026-11-30): enlaces cortos de Google Maps (maps.app.goo.gl) SÍ se resuelven con la cadena Jina Reader -> AllOrigins raw -> fetch directo (el fetch directo solo fallaba porque maps.app.goo.gl no envía CORS); caso de Anahi https://maps.app.goo.gl/EhxY5cB57zTgXUQ68 -> 19.080817, -104.285551. applyMapLink con guarda contra doble pulsación (un solo toast) y pista fija #mapLinkHint con botón para abrir el enlace si todo falla.
 v3.3 (2026-11-30): efecto de carga (spinner) en vez del toast al resolver un enlace pegado; enlaces de Apple Maps (iOS) ya funcionan: parseMapUrl clasifica maps.apple/p/ como corto y lee coordinate=/address=/name= de los enlaces largos de Apple; caso de Anahi https://maps.apple/p/Vmj6qB4Z4qJ~MM -> 19.087439, -104.295746 (Boulevard Miguel de la Madrid). La pista de error y el botón de abrir ya dicen el proveedor correcto (Apple Maps / Google Maps).
+v3.4 (2026-12-01): SOLO inicio de sesión. Verificación de rol en UNA sola llamada get_my_admin_role (sin is_catalog_admin) en login y al cargar; botón "Verificando…" deshabilitado durante la verificación; botón "Continuar con Google" (signInWithOAuth, vuelve a esta página) con manejo neutro de ?error= y de proveedor no activado; ver/ocultar contraseña en #adminPassword y #pinInput (ojo SVG, type=button, Enter sigue enviando); sin menciones de Supabase en el login (leyenda retirada, #adminConnStatus y caja del PIN neutros, toasts sin nombres de RPC). Tarifas sin cambios: total del ejemplo $35.00.
 -->
 <head>
 <meta charset="UTF-8">
@@ -459,7 +460,7 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 </aside>
 </div>
 </main>
-<footer class="pb-8 text-center text-xs text-slate-500 dark:text-slate-400"><span id="siteFooterName"></span> · Cotizador de Viajes v3.3 · Los precios se confirman en Admin.</footer>
+<footer class="pb-8 text-center text-xs text-slate-500 dark:text-slate-400"><span id="siteFooterName"></span> · Cotizador de Viajes v3.4 · Los precios se confirman en Admin.</footer>
 <script>
 /* v3.1: pinta el nombre guardado en el pie sin esperar a los scripts grandes. */
 (function(){try{var c=JSON.parse(localStorage.getItem('cotizador.config.v2')||'null');var f=document.getElementById('siteFooterName');if(f&&c&&c.businessName)f.textContent=c.businessName;}catch(e){}})();
@@ -480,17 +481,18 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 <!-- ============ MODAL ADMIN ============ -->
 <div class="modal-back" id="adminModal"><div class="w-full max-w-3xl rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-5 shadow-floating">
 <div class="flex items-center justify-between gap-3"><h2 id="adminTitle" class="text-lg font-extrabold text-slate-900 dark:text-white">Administración</h2><button id="closeAdmin" class="rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-sm font-semibold text-slate-600 dark:text-slate-300" type="button">Cerrar</button></div>
-<p class="mt-1 text-xs text-slate-500 dark:text-slate-400"><span id="adminConnStatus">Sin conexión a Supabase.</span> <span id="adminAuthStatus"></span></p>
+<p class="mt-1 text-xs text-slate-500 dark:text-slate-400"><span id="adminConnStatus">Sin conexión.</span> <span id="adminAuthStatus"></span></p>
 <div id="loginBox" class="mt-3">
 <div id="supabaseLogin" class="hidden space-y-2.5">
 <div><label for="adminEmail" class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Correo del administrador</label><input id="adminEmail" type="email" class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white" placeholder="admin@ejemplo.com"></div>
-<div><label for="adminPassword" class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Contraseña</label><input id="adminPassword" type="password" class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white"></div>
+<div><label for="adminPassword" class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Contraseña</label><div class="relative"><input id="adminPassword" type="password" class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 pr-10 text-sm text-slate-900 dark:text-white"><button id="togglePassword" type="button" aria-label="Mostrar contraseña" class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"><span class="eye-on"><svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg></span><span class="eye-off hidden"><svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg></span></button></div></div>
 <button id="loginBtn" class="w-full rounded-xl bg-slate-900 dark:bg-white px-4 py-2.5 text-sm font-bold text-white dark:text-slate-900" type="button">Iniciar sesión</button>
-<p class="text-xs text-slate-500 dark:text-slate-400">Se verifica tu rol con la RPC <code>is_catalog_admin</code> de tu proyecto Supabase.</p>
+<div class="flex items-center gap-2 pt-1"><span class="h-px flex-1 bg-slate-200 dark:bg-slate-700"></span><span class="text-xs text-slate-400 dark:text-slate-500">o continúa con</span><span class="h-px flex-1 bg-slate-200 dark:bg-slate-700"></span></div>
+<button id="googleLoginBtn" class="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white px-4 py-2.5 text-sm font-bold text-slate-700" type="button"><svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47a5.53 5.53 0 0 1-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09A11.99 11.99 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.27 14.29A7.2 7.2 0 0 1 4.89 12c0-.8.14-1.57.38-2.29V6.62H1.29a12 12 0 0 0 0 10.76l3.98-3.09z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42A11.98 11.98 0 0 0 12 0 11.99 11.99 0 0 0 1.29 6.62l3.98 3.09C6.22 6.86 8.87 4.75 12 4.75z"/></svg><span id="googleLoginLabel">Continuar con Google</span></button>
 </div>
 <div id="pinLogin" class="space-y-2.5">
-<div class="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 p-3 text-xs text-slate-700 dark:text-slate-200"><b>Modo local (sin Supabase).</b> Define un PIN local en el primer uso; solo vive en este navegador. Al conectar Supabase, el PIN se desactiva y manda el inicio de sesión con correo y contraseña.</div>
-<div><label for="pinInput" class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">PIN local</label><input id="pinInput" type="password" inputmode="numeric" class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white" placeholder="PIN local"></div>
+<div class="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 p-3 text-xs text-slate-700 dark:text-slate-200"><b>Modo local.</b> Define un PIN local en el primer uso; solo vive en este navegador. Al conectar tu cuenta, el PIN se desactiva y manda el inicio de sesión con correo y contraseña.</div>
+<div><label for="pinInput" class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">PIN local</label><div class="relative"><input id="pinInput" type="password" inputmode="numeric" class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 pr-10 text-sm text-slate-900 dark:text-white" placeholder="PIN local"><button id="togglePin" type="button" aria-label="Mostrar contraseña" class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"><span class="eye-on"><svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg></span><span class="eye-off hidden"><svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg></span></button></div></div>
 <button id="pinBtn" class="w-full rounded-xl bg-slate-900 dark:bg-white px-4 py-2.5 text-sm font-bold text-white dark:text-slate-900" type="button">Entrar con PIN</button>
 <p id="pinHint" class="text-xs text-slate-500 dark:text-slate-400"></p>
 </div>
@@ -783,7 +785,10 @@ function paintOptimisticAuth(){
   }
   const authArea=$('authArea'); if(authArea)authArea.style.visibility='visible';
 }
-async function fetchMyRole(){
+async function fetchMyRole(preRole){
+  /* v3.4: si el rol ya viene verificado (login/carga), se usa tal cual
+     sin otra RPC; solo se consulta cuando no se pasa. */
+  if(preRole!==undefined){currentAdminRole=(preRole==='admin'||preRole==='editor')?preRole:'admin';return;}
   currentAdminRole='admin';
   if(!supa||!adminSession)return;
   try{
@@ -903,7 +908,7 @@ function refreshConnUI(){
   const on=isConnected();
   const pill=$('connPill');
   if(pill)pill.textContent=on?'Conectado a Supabase':'Sin conexión (local)';
-  $('adminConnStatus').textContent=on?'Conectado a Supabase. Las claves se guardan en catalog_settings (id=1).':'Sin conexión a Supabase. Admin en modo local con PIN; las claves solo quedan en este navegador.';
+  $('adminConnStatus').textContent=on?'Conectado. Tus ajustes se guardan en la nube.':'Sin conexión. Admin en modo local con PIN; las claves solo quedan en este navegador.';
   $('supabaseLogin').classList.toggle('hidden',!on);
   $('pinLogin').classList.toggle('hidden',on);
   const hasPin=!!localStorage.getItem(LS_PIN);
@@ -2467,16 +2472,22 @@ async function tryAdminLogin(){
   if(isConnected()){
     const email=$('adminEmail').value.trim(), pass=$('adminPassword').value;
     if(!email||!pass){toast('Escribe correo y contraseña.','error');return;}
-    const {data,error}=await supa.auth.signInWithPassword({email,password:pass});
-    if(error){toast('Error de inicio de sesión: '+error.message,'error');return;}
-    const {data:isAdmin,error:rpcErr}=await supa.rpc('is_catalog_admin');
-    if(rpcErr){toast('No se pudo verificar el rol (RPC is_catalog_admin): '+rpcErr.message,'error');return;}
-    if(!isAdmin){toast('Esa cuenta no tiene rol de administrador.','error');await supa.auth.signOut();return;}
-    adminSession=data.session||data; localAdmin=false;
-    authResolved=true; await fetchMyRole(); saveAuthCache();
-    $('loginBox').classList.add('hidden'); $('adminPanel').classList.remove('hidden');
-    refreshConnUI(); await syncFromSupabase(); await loadEdgeKeys(); applyConfigToUI(); renderAdminTab('negocio');
-    toast('Sesión iniciada como administrador.','ok');
+    const loginBtn=$('loginBtn');
+    loginBtn.disabled=true; loginBtn.textContent='Verificando…';
+    try{
+      const {data,error}=await supa.auth.signInWithPassword({email,password:pass});
+      if(error){toast('Error de inicio de sesión: '+error.message,'error');return;}
+      /* v3.4: UNA sola verificación de rol (get_my_admin_role); sin
+         is_catalog_admin y sin volver a llamar a fetchMyRole sin valor. */
+      const {data:role,error:roleErr}=await supa.rpc('get_my_admin_role');
+      if(roleErr){toast('No se pudo verificar tu acceso. Inténtalo de nuevo.','error');return;}
+      if(role!=='admin'&&role!=='editor'){await supa.auth.signOut();toast('Esa cuenta no tiene acceso de administrador.','error');return;}
+      adminSession=data.session||data; localAdmin=false;
+      authResolved=true; await fetchMyRole(role); saveAuthCache();
+      $('loginBox').classList.add('hidden'); $('adminPanel').classList.remove('hidden');
+      refreshConnUI(); await syncFromSupabase(); await loadEdgeKeys(); applyConfigToUI(); renderAdminTab('negocio');
+      toast('Sesión iniciada como administrador.','ok');
+    }finally{loginBtn.disabled=false; loginBtn.textContent='Iniciar sesión';}
   } else {
     const stored=localStorage.getItem(LS_PIN), v=$('pinInput').value.trim();
     if(!stored){ if(v.length<4){toast('Define un PIN local de al menos 4 caracteres.','error');return;} localStorage.setItem(LS_PIN,v); localAdmin=true; try{localStorage.setItem(LS_LOCAL_ADMIN,'1');}catch(e){} currentAdminRole='admin'; isOwner=true; authResolved=true; if(!config.ownerEmail){config.ownerEmail='local'; saveLocal();} }
@@ -2486,6 +2497,36 @@ async function tryAdminLogin(){
     $('loginBox').classList.add('hidden'); $('adminPanel').classList.remove('hidden');
     refreshConnUI(); renderAdminTab('negocio'); toast('Sesión local con PIN.','ok');
   }
+}
+/* ============ Login con Google (v3.4) ============ */
+async function tryGoogleLogin(){
+  if(!supa)return;
+  const btn=$('googleLoginBtn'), lbl=$('googleLoginLabel');
+  if(!btn)return;
+  btn.disabled=true; if(lbl)lbl.textContent='Abriendo Google…';
+  const {error}=await supa.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});
+  if(error){
+    btn.disabled=false; if(lbl)lbl.textContent='Continuar con Google';
+    const m=String((error&&error.message)||'');
+    if(m.indexOf('provider is not enabled')!==-1)toast('El inicio con Google aún no está activado. Actívalo en Authentication > Providers > Google y vuelve a intentar.','error');
+    else toast('No se pudo iniciar sesión con Google. Inténtalo de nuevo.','error');
+  }
+  /* Sin error Supabase redirige a Google y vuelve a esta página; la
+     verificación al cargar valida el rol con una sola llamada. */
+}
+/* v3.4: ver/ocultar contraseña en el login (correo y PIN local). */
+function setupPasswordToggle(inputId,btnId){
+  const inp=$(inputId), btn=$(btnId);
+  if(!inp||!btn)return;
+  btn.addEventListener('click',()=>{
+    const show=inp.type==='password';
+    inp.type=show?'text':'password';
+    btn.setAttribute('aria-label',show?'Ocultar contraseña':'Mostrar contraseña');
+    const on=btn.querySelector('.eye-on'), off=btn.querySelector('.eye-off');
+    if(on)on.classList.toggle('hidden',show);
+    if(off)off.classList.toggle('hidden',!show);
+    inp.focus();
+  });
 }
 async function logoutAdmin(){
   if(supa)try{await supa.auth.signOut();}catch(e){}
@@ -2516,6 +2557,16 @@ function useGps(target){
 
 /* ============ Inicio ============ */
 document.addEventListener('DOMContentLoaded',async()=>{
+  /* v3.4: regreso de Google cancelado o rechazado (?error=...): aviso
+     neutro y limpieza de los parámetros sin recargar. */
+  try{
+    const _u=new URL(location.href);
+    if(_u.searchParams.get('error')||_u.searchParams.get('error_description')){
+      toast('No se pudo iniciar sesión con Google. Inténtalo de nuevo.','error');
+      _u.searchParams.delete('error'); _u.searchParams.delete('error_description'); _u.searchParams.delete('error_code');
+      history.replaceState(null,'',_u.pathname+_u.search+(_u.hash||''));
+    }
+  }catch(e){}
   /* v3.1: primero pinta lo local (tema, nombre y sesión en caché) SIN
      esperar a Supabase; la verificación real viene después y manda. */
   initTheme();
@@ -2523,7 +2574,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   paintOptimisticAuth();
   applyConfigToUI();
   initSupabase();
-  if(supa){try{const {data}=await supa.auth.getSession(); if(data&&data.session){const {data:isAdmin}=await supa.rpc('is_catalog_admin'); if(isAdmin){adminSession=data.session; await fetchMyRole(); saveAuthCache();}}}catch(e){}}
+  if(supa){try{const {data}=await supa.auth.getSession(); if(data&&data.session){const {data:role,error:roleErr}=await supa.rpc('get_my_admin_role'); if(!roleErr&&(role==='admin'||role==='editor')){adminSession=data.session; await fetchMyRole(role); saveAuthCache();}}}catch(e){}}
   authResolved=true;
   refreshConnUI(); renderSocial(); renderFrequent(); renderStops(); renderItinerary(); updateFare(); initMap();
   if(supa){const _applied=await syncFromSupabase(); if(adminSession)await loadEdgeKeys(); if(_applied)applyConfigToUI(); refreshAuthUI();}
@@ -2626,6 +2677,11 @@ document.addEventListener('DOMContentLoaded',async()=>{
   const _ml=$('menuLogoutBtn'); if(_ml)_ml.onclick=()=>{const m=$('avatarMenu'); if(m)m.classList.add('hidden'); logoutAdmin();};
   $('closeAdmin').onclick=()=>$('adminModal').classList.remove('open');
   $('loginBtn').onclick=tryAdminLogin; $('pinBtn').onclick=tryAdminLogin;
+  const _gl=$('googleLoginBtn'); if(_gl)_gl.onclick=tryGoogleLogin;
+  setupPasswordToggle('adminPassword','togglePassword');
+  setupPasswordToggle('pinInput','togglePin');
+  /* v3.4: Enter envía el login (correo o PIN) sin recargar. */
+  ['adminEmail','adminPassword','pinInput'].forEach(_id=>{const _el=$(_id); if(_el)_el.addEventListener('keydown',_e=>{if(_e.key==='Enter'){_e.preventDefault();tryAdminLogin();}});});
   $('logoutBtn').onclick=logoutAdmin;
   $('adminTabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)renderAdminTab(b.dataset.tab);});
   // v3.0: sin ruta precargada; el formulario arranca vacío (origen y destino).
