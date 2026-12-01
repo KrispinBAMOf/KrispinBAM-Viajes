@@ -64,6 +64,7 @@ v3.6 (2026-12-01): límite de dispositivos por cuenta (máximo 1 por defecto; la
 v3.7 (2026-12-01): precio competitivo vs tarifario oficial SEMOV: cuando la comparación está activa y la cotización supera la tarifa oficial, aplica un descuento automático para quedar por debajo de ella con el margen configurado (por defecto 5%, 0–20%); el ajuste aparece como línea "Ajuste competitivo vs SEMOV" en el Resumen de tarifa y en el ticket, y la comparación usa el total ajustado. Controles #competitiveVsSemov y #competitiveMarginPct en Admin > Tarifas (deshabilitados si la comparación está apagada). Tarifas sin cambios: total del ejemplo $35.00.
 v3.8 (2026-12-01): BUG real: un punto de origen o destino a pocos metros del límite de su zona devolvía null y la comparación y el descuento competitivo desaparecían en silencio. Ahora semovZoneOfApprox usa la zona más cercana dentro de 1 km (distancia punto-a-segmento al borde exterior, huecos respetados en la contención exacta) y la caja marca "(zona aproximada)"; guarda de competitiveCapInfo coherente con el interruptor (solo ===false apaga); si la comparación está prendida pero no hay tarifa oficial para la ruta, la caja muestra una nota neutra en vez de esconderse. Polígonos y matriz sin cambios. Tarifas sin cambios: total del ejemplo $35.00.
 v3.9 (2026-12-01): BUG real 1: a la creadora le aparecia el aviso de dispositivos en cada inicio de sesion porque enforceDeviceLimit corria antes de loadPermisos (isOwner aun false) y las RPC de dispositivos del paso 8 no existen en su Supabase. Ahora isCreatorAccount() (isOwner, o correo de sesion == config.ownerEmail, o respaldo list_catalog_admins) salta el control y el heartbeat para la creadora; las demas cuentas no cambian. BUG real 2: al usar Mi ubicacion / Ubicacion precisa / clic en mapa / arrastre, los campos mostraban coordenadas. Ahora la direccion temporal es "Buscando direccion..." y reverseGeocode es robusto (TomTom, luego Nominatim, con reintento), devuelve direccion corta ("Calle + numero, Colonia"), descarta respuestas tardias y, si todo falla, queda "Punto en mapa" sin coordenadas. las coordenadas siguen en la linea GPS de evidencia y en los datos del ticket. Tarifas sin cambios: total del ejemplo $35.00.
+v4.2 (2026-12-01): la pestana del navegador muestra solo el nombre del negocio ("Te llevo Manzanillo", sin "Cotiza tu viaje —"; si se cambia en Admin > Negocio, la pestana se actualiza con el nuevo nombre). En el ticket, casilla "Incluir comparación SEMOV (tarifa oficial vs tu precio)", apagada por defecto y solo visible si hay tarifa oficial para la ruta: anade el bloque de comparación (tarifa oficial, tu precio, ahorro) a la vista previa, al JPEG y al PDF, con el total ajustado igual que la caja del Resumen; la línea "Ajuste competitivo vs SEMOV" del desglose no cambia. El navbar sigue el color primario del tema (variables --nav-bg/--nav-fg por luminancia, primario oscurecido en modo oscuro) y el texto, la pildora, el logo y los botones del encabezado usan el color de contraste. Tarifas sin cambios: total del ejemplo $35.00.
 v4.1 (2026-12-01): la cotización sobrevive al recargar (localStorage cotizador.quote.v2: origen/destino, vehículo, ida y vuelta, km/min, alternativas, ruta elegida y cotización completa; al cargar se restaura todo y se refresca la ruta en segundo plano, y si el refresco falla se quedan los valores guardados; Restablecer borra el estado). Resumen de tarifa en $0.00 hasta que haya datos (la matemática no cambia: computePricing(0.5,4) sigue dando $35.00). "Total a pagar" con icono de billete en vez de la palomita. Permisos: lista cacheada (cotizador.permCache.v2) que se pinta al instante con nota "Actualizando…" mientras se revalida, esqueleto si no hay caché, y la carga se adelanta al abrir el panel sin duplicar llamadas; si el RPC falla se queda la lista cacheada. Optimizaciones: el resumen no se repinta si nada cambió; la "✕" de quitar parada ahora es SVG. Tarifas, comparación SEMOV, IA y todo lo demás sin cambios.
 v4.0 (2026-12-01): Asistente IA con Gemini, SOLO para admin/editor (la pagina publica nunca llama a Gemini). Nueva pestana Admin "Asistente IA": interruptor, clave Gemini (se guarda en Supabase data.cotizador y en localStorage como la de TomTom, nunca en el archivo), modelo editable (por defecto gemini-2.5-flash) y boton "Probar conexion". Resumen del historial (ultimas 50 cotizaciones, solo datos del viaje, sin nombre ni telefono). Lugares aprendidos: se guardan al generar un ticket y el interprete de destino con IA los reconoce (confianza >= 0.8 usa sus coordenadas). "Interpretar destino" primero intenta con Gemini (JSON calle/numero/colonia/referencias/lugarAprendido/confianza) y si falla usa las reglas actuales. En el modal del ticket, boton "Redactar mensaje con IA" (solo admin) con marcador {nombre} reemplazado localmente y botones Copiar / Abrir en WhatsApp (wa.me con el telefono del formulario). Llamadas POST a generativelanguage.googleapis.com con x-goog-api-key, temperature 0.2 y timeout 25 s. Tarifas sin cambios: total del ejemplo $35.00.
 v3.10 (2026-12-01): BUG real: al usar Mi ubicacion el campo quedaba en "Punto en mapa" porque la cadena TomTom+Nominatim fallaba en el navegador de Anahi y Nominatim a veces solo devuelve la colonia, sin calle (su punto de Tapo Ventanas). Ahora cada intento de geocodificacion inversa tiene tiempo limite de ~6 s (AbortController + carrera) para que una peticion colgada no bloquee la cadena, y se anade Photon reverse a la cadena (TomTom -> Nominatim -> Photon -> reintento Nominatim y luego Photon tras ~600 ms): Photon devuelve la calle mas cercana incluso donde Nominatim solo da la colonia (ej. su punto: "Avenida Teniente Azueta, Tapo Ventanas"). Si la calle no tiene numero se muestra igual "Calle, Colonia". El resultado de Nominatim sin calle se guarda como debil y solo se usa si ningun proveedor da calle. Todo lo demas de la v3.9 se conserva: "Buscando direccion…", proteccion contra respuestas tardias y "Punto en mapa" solo como ultimo recurso. Tarifas sin cambios: total del ejemplo $35.00.
@@ -71,21 +72,26 @@ v3.10 (2026-12-01): BUG real: al usar Mi ubicacion el campo quedaba en "Punto en
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Cotiza tu viaje</title>
+<title>Te llevo Manzanillo</title>
 <script>
 /* v3.1: anti-parpadeo. Se ejecuta antes del primer pintado: lee el nombre
    y el tema guardados en localStorage y los aplica de inmediato (título,
    clase dark y variables --site-*). No toca la red ni Supabase. */
 (function(){try{var c=null;try{c=JSON.parse(localStorage.getItem('cotizador.config.v2')||'null');}catch(e){}
-if(c&&c.businessName)document.title='Cotiza tu viaje — '+c.businessName;
+if(c&&c.businessName)document.title=c.businessName;
 var th=(c&&c.theme)||{};var primary=th.primary||'#0f172a',accent=th.accent||'#059669';
 function lum(h){var n=parseInt(String(h||'#0f172a').replace('#',''),16);if(isNaN(n))n=0x0f172a;var r=(n>>16)&255,g=(n>>8)&255,b=n&255;function lin(v){v/=255;return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4);}return 0.2126*lin(r)+0.7152*lin(g)+0.0722*lin(b);}
+function dk(h,a){var n=parseInt(String(h||'#0f172a').replace('#',''),16)||0;var m=function(v){return Math.round(v*(1-a));};return '#'+((1<<24)+(m((n>>16)&255)<<16)+(m((n>>8)&255)<<8)+m(n&255)).toString(16).slice(1);}
 var dark=th.mode==='dark'?true:(th.mode==='system'?(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches):false);
 document.documentElement.classList.toggle('dark',dark);
 var root=document.documentElement.style;
 root.setProperty('--site-primary',primary);root.setProperty('--site-accent',accent);
 root.setProperty('--site-on-primary',lum(primary)>0.45?'#0f172a':'#ffffff');
 root.setProperty('--site-on-accent',lum(accent)>0.45?'#0f172a':'#ffffff');
+var navBg=dark?dk(primary,0.35):primary;var navFg=lum(navBg)>0.45?'#0f172a':'#ffffff';
+root.setProperty('--nav-bg',navBg);root.setProperty('--nav-fg',navFg);
+root.setProperty('--nav-fg-soft',navFg==='#ffffff'?'rgba(255,255,255,0.14)':'rgba(15,23,42,0.14)');
+root.setProperty('--nav-fg-border',navFg==='#ffffff'?'rgba(255,255,255,0.30)':'rgba(15,23,42,0.30)');
 var fonts={Inter:"'Inter',system-ui,sans-serif",Sistema:"system-ui,-apple-system,'Segoe UI',Roboto,sans-serif",Serif:"Georgia,'Times New Roman',serif",Mono:"'JetBrains Mono',Menlo,Consolas,monospace"};
 root.setProperty('--site-font',fonts[th.font]||fonts.Inter);
 }catch(e){}})();
@@ -165,10 +171,27 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 .dark .tk-icon-btn[data-sel="1"]{outline-color:#fff}
 </style>
 <script type="application/json" id="siteConnection">{"SUPABASE_URL":"https://aopvzyhuomyeomgcjaev.supabase.co","SUPABASE_ANON_KEY":"sb_publishable_rF7ViW8-zbo79RReoUR6RQ_QxfLSXDU"}</script>
+<style id="siteNavStyle">
+/* v4.2: el navbar sigue el color primario del tema; el texto y los iconos
+   usan el color de contraste calculado por luminancia (--nav-fg). En modo
+   oscuro el fondo es el primario oscurecido (--nav-bg). */
+#siteHeader{background:var(--nav-bg,#0f172a)!important;border-color:transparent!important}
+#siteHeader #brandName,#siteHeader #brandTagline{color:var(--nav-fg,#ffffff)!important}
+#siteHeader a[aria-label="Ir a Inicio"] .uppercase{color:var(--nav-fg,#ffffff)!important}
+#siteHeader a[aria-label="Ir a Inicio"] .uppercase span{color:var(--nav-fg,#ffffff)!important}
+#siteHeader a[aria-label="Ir a Inicio"] .uppercase .rounded-full{background:var(--nav-fg,#ffffff)!important;opacity:.55}
+#siteHeader #brandIconBox{background:var(--nav-fg,#ffffff)!important;color:var(--nav-bg,#0f172a)!important}
+#siteHeader .rounded-full.border{border-color:var(--nav-fg-border,rgba(255,255,255,.3))!important;background:var(--nav-fg-soft,rgba(255,255,255,.14))!important;color:var(--nav-fg,#ffffff)!important}
+#siteHeader .animate-ping{background:var(--nav-fg,#ffffff)!important}
+#siteHeader .relative.inline-flex{background:var(--nav-fg,#ffffff)!important}
+#siteHeader #themeBtn{background:transparent!important;border-color:var(--nav-fg-border,rgba(255,255,255,.3))!important;color:var(--nav-fg,#ffffff)!important}
+#siteHeader #adminBtn{background:var(--nav-fg,#ffffff)!important;color:var(--nav-bg,#0f172a)!important;border-color:transparent!important}
+#siteHeader #panelBtn,#siteHeader #avatarBtn{background:var(--nav-fg,#ffffff)!important;color:var(--nav-bg,#0f172a)!important;border-color:transparent!important}
+</style>
 </head>
 <body class="min-h-full font-sans text-slate-800 dark:text-slate-200 antialiased selection:bg-slate-900 selection:text-white bg-slate-50 dark:bg-slate-950">
 <!-- ============ HEADER ============ -->
-<header class="sticky top-0 z-50 border-b border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md">
+<header id="siteHeader" class="sticky top-0 z-50 border-b border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md">
 <div class="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-3 sm:px-6 lg:px-8">
 <div class="flex items-center gap-3 min-w-0">
 <a aria-label="Ir a Inicio" class="flex items-center gap-3 group" href="#">
@@ -470,7 +493,7 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 </aside>
 </div>
 </main>
-<footer class="pb-8 text-center text-xs text-slate-500 dark:text-slate-400"><span id="siteFooterName"></span> · Cotizador de Viajes v4.1 · Los precios se confirman en Admin.</footer>
+<footer class="pb-8 text-center text-xs text-slate-500 dark:text-slate-400"><span id="siteFooterName"></span> · Cotizador de Viajes v4.2 · Los precios se confirman en Admin.</footer>
 <script>
 /* v3.1: pinta el nombre guardado en el pie sin esperar a los scripts grandes. */
 (function(){try{var c=JSON.parse(localStorage.getItem('cotizador.config.v2')||'null');var f=document.getElementById('siteFooterName');if(f&&c&&c.businessName)f.textContent=c.businessName;}catch(e){}})();
@@ -480,6 +503,7 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 <div class="modal-back" id="ticketModal"><div class="w-full max-w-2xl rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-5 shadow-floating">
 <div class="flex items-start justify-between gap-3"><h2 class="text-lg font-extrabold text-slate-900 dark:text-white">Ticket de viaje</h2><button id="closeTicket" class="rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-sm font-semibold text-slate-600 dark:text-slate-300" type="button">Cerrar</button></div>
 <div id="ticketPreview" class="mt-3"><p class="text-sm text-slate-500 dark:text-slate-400">Calcula una cotización para generar tu ticket con el mapa de la ruta y el desglose.</p></div>
+<div id="ticketSemovRow" class="mt-4 hidden rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 p-3"><label class="flex items-center gap-2 text-sm font-bold text-slate-800 dark:text-slate-100 cursor-pointer"><input type="checkbox" id="ticketSemovChk" class="h-4 w-4 shrink-0 rounded border-slate-300 text-slate-900 focus:ring-slate-800"> Incluir comparación SEMOV (tarifa oficial vs tu precio)</label><p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Añade al ticket la tarifa oficial de taxi, tu precio y el ahorro frente a ella.</p></div>
 <div class="mt-4 flex flex-wrap gap-2">
 <button id="pdfBtn" class="rounded-xl bg-slate-900 dark:bg-white px-4 py-2.5 text-sm font-bold text-white dark:text-slate-900 disabled:opacity-40" type="button" disabled>Descargar PDF</button>
 <button id="jpegBtn" class="rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-4 py-2.5 text-sm font-bold text-slate-800 dark:text-slate-200 disabled:opacity-40" type="button" disabled>Descargar JPEG</button>
@@ -598,6 +622,17 @@ function themeLighten(hex,amt){
   const r=mix((n>>16)&255),g=mix((n>>8)&255),b=mix(n&255);
   return '#'+((1<<24)+(r<<16)+(g<<8)+b).toString(16).slice(1);
 }
+/* v4.2: oscurece el primario para el fondo del navbar en modo oscuro. */
+function themeDarken(hex,amt){
+  const n=parseInt(String(hex||'#0f172a').replace('#',''),16)||0;
+  const mix=v=>Math.round(v*(1-amt));
+  const r=mix((n>>16)&255),g=mix((n>>8)&255),b=mix(n&255);
+  return '#'+((1<<24)+(r<<16)+(g<<8)+b).toString(16).slice(1);
+}
+function hexA(hex,a){
+  const n=parseInt(String(hex||'#0f172a').replace('#',''),16)||0;
+  return 'rgba('+((n>>16)&255)+','+((n>>8)&255)+','+(n&255)+','+a+')';
+}
 function isDark(){return document.documentElement.classList.contains('dark');}
 function applySiteTheme(){
   const th=themeCfg();
@@ -608,6 +643,14 @@ function applySiteTheme(){
   root.setProperty('--site-accent',th.accent);
   root.setProperty('--site-on-primary',themeContrast(th.primary));
   root.setProperty('--site-on-accent',themeContrast(th.accent));
+  /* v4.2: el navbar sigue el primario del tema; el contraste se calcula
+     sobre el fondo real del navbar (oscurecido en modo oscuro). */
+  const navBg=dark?themeDarken(th.primary,0.35):th.primary;
+  const navFg=themeContrast(navBg);
+  root.setProperty('--nav-bg',navBg);
+  root.setProperty('--nav-fg',navFg);
+  root.setProperty('--nav-fg-soft',hexA(navFg,0.14));
+  root.setProperty('--nav-fg-border',hexA(navFg,0.30));
   root.setProperty('--site-primary-ink',dark?themeLighten(th.primary,0.62):th.primary);
   root.setProperty('--site-accent-ink',dark?themeLighten(th.accent,0.55):th.accent);
   root.setProperty('--site-font',THEME_FONTS[th.font]||THEME_FONTS.Inter);
@@ -2578,7 +2621,39 @@ async function captureMapImage(){
 /* v2.7: el HTML del ticket vive aquí y lo usan tanto el ticket real
    (renderTicket) como la vista previa en vivo del editor (Admin > Ticket),
    para que la previa sea exactamente el mismo diseño. */
-function ticketHtml(q,tk){
+/* v4.2: casilla del ticket para incluir la comparación SEMOV. Apagada
+   por defecto; solo se muestra si hay tarifa oficial para la ruta. */
+let ticketIncludeSemov=false, ticketSemovData=null, ticketSemovFolio='';
+function semovDiffText(c){
+  if(c.diferencia>0)return 'Ahorras '+money(c.diferencia)+' ('+c.porcentaje+'% menos que el taxi oficial)';
+  if(c.diferencia<0)return 'Tu cotización está '+money(-c.diferencia)+' por arriba de la tarifa oficial de taxi.';
+  return 'Tu cotización es igual a la tarifa oficial de taxi.';
+}
+/* v4.2: comparación calculada desde el propio ticket (zonas desde
+   q.origin/q.destination y q.total, ya ajustado): los valores son los
+   mismos que los de computeFareComparison() y también funcionan para
+   tickets vistos desde el historial, donde los puntos en vivo no están. */
+function ticketSemovFor(q){
+  if(config.showFareComparison===false)return null;
+  if(!q||!q.origin||!q.destination)return null;
+  if(typeof q.origin.lat!=='number'||typeof q.destination.lat!=='number')return null;
+  const zoA=semovZoneOfApprox(q.origin.lat,q.origin.lng); if(!zoA)return null;
+  const zdA=semovZoneOfApprox(q.destination.lat,q.destination.lng); if(!zdA)return null;
+  const oficial=semovFare(zoA.zona,zdA.zona); if(oficial==null)return null;
+  const nuestro=Math.round(q.total*100)/100;
+  const diferencia=Math.round((oficial-nuestro)*100)/100;
+  const porcentaje=oficial>0?Math.round(Math.abs(diferencia)/oficial*100):0;
+  return {zonaOrigen:zoA.zona,zonaDestino:zdA.zona,oficial:oficial,nuestro:nuestro,diferencia:diferencia,porcentaje:porcentaje,aproximada:(zoA.aproximada||zdA.aproximada)};
+}
+function ticketSemovHtml(c,tk){
+  return '<div class="mt-3 rounded-xl border border-slate-200 dark:border-slate-700 p-3">'
+    +'<p class="text-xs font-bold">Comparación con tarifa oficial de taxi (SEMOV Manzanillo)</p>'
+    +'<div class="mt-2 flex items-center justify-between text-sm"><span>Tarifa oficial de taxi (SEMOV)</span><span class="font-mono font-semibold">'+money(c.oficial)+'</span></div>'
+    +'<div class="flex items-center justify-between text-sm"><span>Tu precio</span><span class="font-mono font-semibold">'+money(c.nuestro)+'</span></div>'
+    +'<p class="mt-2 text-sm font-bold" style="color:'+(c.diferencia>0?'#047857':(c.diferencia<0?'#b45309':'#334155'))+'">'+esc(semovDiffText(c))+'</p>'
+    +'<p class="mt-2 text-[11px] leading-snug" style="opacity:.65">Zonas SEMOV: '+c.zonaOrigen+' → '+c.zonaDestino+(c.aproximada?' (zona aproximada)':'')+' · Datos del tarifario oficial, versión 6 (oct 2026).</p></div>';
+}
+function ticketHtml(q,tk,semov){
   tk=tk||ticketCfg(); const font=ticketFontStack(tk.font);
   const rowsAll=[
     {icon:'tag',label:'Tarifa base',value:money(q.breakdown.base)},
@@ -2615,7 +2690,7 @@ function ticketHtml(q,tk){
     +(eta?dRow('clock','Llegada',esc(eta)):'')
     +dRow('auto','Vehículo',esc(q.vehicle))+'</div>'
     +(tk.showMap?'<img class="mt-3 w-full h-auto block rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100" id="ticketMapImg" alt="Mapa de la ruta" src="">':'')
-    +'<table class="w-full mt-3 text-sm"><tbody>'+rows.map(r=>'<tr class="border-b border-slate-100 dark:border-slate-800"><td class="py-2"><span class="flex items-center gap-2">'+tic(r.icon)+'<span>'+esc(r.label)+'</span></span></td><td class="py-2 text-right font-mono font-semibold">'+esc(r.value)+'</td></tr>').join('')+'</tbody></table>'
+    +'<table class="w-full mt-3 text-sm"><tbody>'+rows.map(r=>'<tr class="border-b border-slate-100 dark:border-slate-800"><td class="py-2"><span class="flex items-center gap-2">'+tic(r.icon)+'<span>'+esc(r.label)+'</span></span></td><td class="py-2 text-right font-mono font-semibold">'+esc(r.value)+'</td></tr>').join('')+'</tbody></table>'+(semov?ticketSemovHtml(semov,tk):'')
     +'</div></div>';
 }
 async function renderTicket(){
@@ -2624,7 +2699,15 @@ async function renderTicket(){
   const _ab=$('aiMsgBtn'); if(_ab)_ab.style.display=(aiReady()&&q)?'':'none';
   const _mb=$('aiMsgBox'); if(_mb)_mb.classList.add('hidden');
   const tk=ticketCfg();
-  $('ticketPreview').innerHTML=ticketHtml(q,tk);
+  /* v4.2: casilla SEMOV del ticket: solo si hay tarifa oficial. Se apaga
+     al cambiar de cotización (nuevo folio). */
+  const _fc=ticketSemovFor(q);
+  if(q.folio!==ticketSemovFolio){ticketSemovFolio=q.folio;ticketIncludeSemov=false;}
+  ticketSemovData=_fc;
+  const _sr=$('ticketSemovRow'), _sc=$('ticketSemovChk');
+  if(_sr)_sr.classList.toggle('hidden',!_fc);
+  if(_sc){_sc.checked=ticketIncludeSemov;_sc.onchange=function(){ticketIncludeSemov=_sc.checked;$('ticketPreview').innerHTML=ticketHtml(q,tk,ticketIncludeSemov?ticketSemovData:null);};}
+  $('ticketPreview').innerHTML=ticketHtml(q,tk,ticketIncludeSemov?ticketSemovData:null);
   if(tk.showMap){
     const img=await captureMapImage();
     const el=$('ticketMapImg'); if(el&&img)el.src=img;
@@ -2679,6 +2762,7 @@ async function ticketCanvas(){
   x.font='16px '+font;
   rows.forEach(r=>{drawIcon(r[0],y);x.fillStyle=tk.text;x.fillText(r[1],56,y);x.textAlign='right';x.fillText(r[2],870,y);x.textAlign='left';y+=30;x.strokeStyle='#e2e8f0';x.beginPath();x.moveTo(30,y-8);x.lineTo(870,y-8);x.stroke();});
   y+=20;
+  if(ticketIncludeSemov&&ticketSemovData){const _sc2=ticketSemovData;x.strokeStyle='#e2e8f0';x.beginPath();x.moveTo(30,y);x.lineTo(870,y);x.stroke();y+=30;x.font='bold 16px '+font;x.fillStyle=tk.text;x.fillText('Comparación con tarifa oficial de taxi (SEMOV Manzanillo)',30,y);y+=28;x.font='16px '+font;x.fillStyle='#6b7280';x.fillText('Tarifa oficial de taxi (SEMOV):',30,y);x.fillStyle=tk.text;x.textAlign='right';x.fillText(money(_sc2.oficial),870,y);x.textAlign='left';y+=28;x.fillStyle='#6b7280';x.fillText('Tu precio:',30,y);x.fillStyle=tk.text;x.textAlign='right';x.fillText(money(_sc2.nuestro),870,y);x.textAlign='left';y+=28;x.fillStyle=_sc2.diferencia>0?'#047857':(_sc2.diferencia<0?'#b45309':'#334155');x.font='bold 16px '+font;x.fillText(semovDiffText(_sc2),30,y);y+=26;x.fillStyle='#6b7280';x.font='14px '+font;x.fillText('Zonas SEMOV: '+_sc2.zonaOrigen+' → '+_sc2.zonaDestino+(_sc2.aproximada?' (zona aproximada)':'')+' · Datos del tarifario oficial, versión 6 (oct 2026).',30,y);y+=10;}
   x.fillStyle='#6b7280'; x.font='14px '+font; x.fillText('Cotización sujeta a confirmación. Gracias por confiar en '+config.businessName+'.',30,y);
   const _h=Math.min(1400,Math.max(200,y+24));
   const out=document.createElement('canvas'); out.width=900; out.height=_h;
@@ -2688,7 +2772,7 @@ async function ticketCanvas(){
 async function downloadPdf(){
   const q=currentQuote; if(!q)return;
   if(!ticketMapImg)await captureMapImage();
-  const {jsPDF}=window.jspdf; const _cv=await ticketCanvas(); const _pageH=Math.min(842,Math.max(240,Math.round(((_cv&&_cv.height)||700)*595/900)+64)); const doc=new jsPDF({unit:'pt',format:[595,_pageH]});
+  const {jsPDF}=window.jspdf; const _cv=await ticketCanvas(); const _pageH=Math.min(842,Math.max(240,Math.round(((_cv&&_cv.height)||700)*595/900)+64+(ticketIncludeSemov&&ticketSemovData?90:0))); const doc=new jsPDF({unit:'pt',format:[595,_pageH]});
   const _td=ticketCfg(); const _pr=hexToRgb(_td.primary);
   doc.setFont(_td.font==='Serif'?'times':_td.font==='Mono'?'courier':'helvetica');
   doc.setFillColor(_pr[0],_pr[1],_pr[2]); doc.rect(0,0,595,70,'F');
@@ -2728,6 +2812,7 @@ async function downloadPdf(){
   const _pngsShown=[];
   for(const r of _rowsShown)_pngsShown.push(await _iconFor(r[0]));
   doc.autoTable({startY:y,head:[['','Concepto','Importe']],body:_rowsShown.map(r=>['',r[1],r[2]]),theme:'striped',headStyles:{fillColor:_pr},columnStyles:{0:{cellWidth:14},2:{halign:'right'}},didDrawCell:function(d){if(d.section==='body'&&d.column.index===0){const _ic=_pngsShown[d.row.index]; if(_ic){try{doc.addImage(_ic,'PNG',d.cell.x+2,d.cell.y+(d.cell.height-10)/2,10,10);}catch(e){}}}}});
+  if(ticketIncludeSemov&&ticketSemovData){const _sc3=ticketSemovData;let _sy=doc.lastAutoTable.finalY+14;doc.setFontSize(11);doc.setTextColor(35,35,35);doc.text('Comparación con tarifa oficial de taxi (SEMOV Manzanillo)',36,_sy);_sy+=16;doc.setFontSize(10);doc.text('Tarifa oficial de taxi (SEMOV): '+money(_sc3.oficial),36,_sy);_sy+=14;doc.text('Tu precio: '+money(_sc3.nuestro),36,_sy);_sy+=14;if(_sc3.diferencia>0)doc.setTextColor(4,120,87);else if(_sc3.diferencia<0)doc.setTextColor(180,83,9);else doc.setTextColor(51,65,85);doc.text(semovDiffText(_sc3),36,_sy);_sy+=14;doc.setTextColor(107,114,128);doc.setFontSize(9);doc.text('Zonas SEMOV: '+_sc3.zonaOrigen+' → '+_sc3.zonaDestino+(_sc3.aproximada?' (zona aproximada)':'')+' · Datos del tarifario oficial, versión 6 (oct 2026).',36,_sy);}
   doc.save(q.folio+'.pdf'); toast('PDF descargado.','ok');
 }
 async function downloadJpeg(){
@@ -3089,7 +3174,7 @@ function applySiteIcon(){
   if(img&&svg){if(icon){img.src=icon; img.classList.remove('hidden'); svg.classList.add('hidden');}else{img.removeAttribute('src'); img.classList.add('hidden'); svg.classList.remove('hidden');}}
 }
 function applyConfigToUI(){
-  document.title='Cotiza tu viaje — '+config.businessName;
+  document.title=(config.businessName||'').trim()||'Te llevo Manzanillo';
   $('brandName').textContent=config.businessName; $('brandTagline').textContent=config.tagline;
   const _fn=$('siteFooterName'); if(_fn)_fn.textContent=config.businessName;
   applySiteTheme();
