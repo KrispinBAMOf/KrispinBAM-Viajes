@@ -64,6 +64,7 @@ v3.6 (2026-12-01): límite de dispositivos por cuenta (máximo 1 por defecto; la
 v3.7 (2026-12-01): precio competitivo vs tarifario oficial SEMOV: cuando la comparación está activa y la cotización supera la tarifa oficial, aplica un descuento automático para quedar por debajo de ella con el margen configurado (por defecto 5%, 0–20%); el ajuste aparece como línea "Ajuste competitivo vs SEMOV" en el Resumen de tarifa y en el ticket, y la comparación usa el total ajustado. Controles #competitiveVsSemov y #competitiveMarginPct en Admin > Tarifas (deshabilitados si la comparación está apagada). Tarifas sin cambios: total del ejemplo $35.00.
 v3.8 (2026-12-01): BUG real: un punto de origen o destino a pocos metros del límite de su zona devolvía null y la comparación y el descuento competitivo desaparecían en silencio. Ahora semovZoneOfApprox usa la zona más cercana dentro de 1 km (distancia punto-a-segmento al borde exterior, huecos respetados en la contención exacta) y la caja marca "(zona aproximada)"; guarda de competitiveCapInfo coherente con el interruptor (solo ===false apaga); si la comparación está prendida pero no hay tarifa oficial para la ruta, la caja muestra una nota neutra en vez de esconderse. Polígonos y matriz sin cambios. Tarifas sin cambios: total del ejemplo $35.00.
 v3.9 (2026-12-01): BUG real 1: a la creadora le aparecia el aviso de dispositivos en cada inicio de sesion porque enforceDeviceLimit corria antes de loadPermisos (isOwner aun false) y las RPC de dispositivos del paso 8 no existen en su Supabase. Ahora isCreatorAccount() (isOwner, o correo de sesion == config.ownerEmail, o respaldo list_catalog_admins) salta el control y el heartbeat para la creadora; las demas cuentas no cambian. BUG real 2: al usar Mi ubicacion / Ubicacion precisa / clic en mapa / arrastre, los campos mostraban coordenadas. Ahora la direccion temporal es "Buscando direccion..." y reverseGeocode es robusto (TomTom, luego Nominatim, con reintento), devuelve direccion corta ("Calle + numero, Colonia"), descarta respuestas tardias y, si todo falla, queda "Punto en mapa" sin coordenadas. las coordenadas siguen en la linea GPS de evidencia y en los datos del ticket. Tarifas sin cambios: total del ejemplo $35.00.
+v4.0 (2026-12-01): Asistente IA con Gemini, SOLO para admin/editor (la pagina publica nunca llama a Gemini). Nueva pestana Admin "Asistente IA": interruptor, clave Gemini (se guarda en Supabase data.cotizador y en localStorage como la de TomTom, nunca en el archivo), modelo editable (por defecto gemini-2.5-flash) y boton "Probar conexion". Resumen del historial (ultimas 50 cotizaciones, solo datos del viaje, sin nombre ni telefono). Lugares aprendidos: se guardan al generar un ticket y el interprete de destino con IA los reconoce (confianza >= 0.8 usa sus coordenadas). "Interpretar destino" primero intenta con Gemini (JSON calle/numero/colonia/referencias/lugarAprendido/confianza) y si falla usa las reglas actuales. En el modal del ticket, boton "Redactar mensaje con IA" (solo admin) con marcador {nombre} reemplazado localmente y botones Copiar / Abrir en WhatsApp (wa.me con el telefono del formulario). Llamadas POST a generativelanguage.googleapis.com con x-goog-api-key, temperature 0.2 y timeout 25 s. Tarifas sin cambios: total del ejemplo $35.00.
 v3.10 (2026-12-01): BUG real: al usar Mi ubicacion el campo quedaba en "Punto en mapa" porque la cadena TomTom+Nominatim fallaba en el navegador de Anahi y Nominatim a veces solo devuelve la colonia, sin calle (su punto de Tapo Ventanas). Ahora cada intento de geocodificacion inversa tiene tiempo limite de ~6 s (AbortController + carrera) para que una peticion colgada no bloquee la cadena, y se anade Photon reverse a la cadena (TomTom -> Nominatim -> Photon -> reintento Nominatim y luego Photon tras ~600 ms): Photon devuelve la calle mas cercana incluso donde Nominatim solo da la colonia (ej. su punto: "Avenida Teniente Azueta, Tapo Ventanas"). Si la calle no tiene numero se muestra igual "Calle, Colonia". El resultado de Nominatim sin calle se guarda como debil y solo se usa si ningun proveedor da calle. Todo lo demas de la v3.9 se conserva: "Buscando direccion…", proteccion contra respuestas tardias y "Punto en mapa" solo como ultimo recurso. Tarifas sin cambios: total del ejemplo $35.00.
 -->
 <head>
@@ -468,7 +469,7 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 </aside>
 </div>
 </main>
-<footer class="pb-8 text-center text-xs text-slate-500 dark:text-slate-400"><span id="siteFooterName"></span> · Cotizador de Viajes v3.10 · Los precios se confirman en Admin.</footer>
+<footer class="pb-8 text-center text-xs text-slate-500 dark:text-slate-400"><span id="siteFooterName"></span> · Cotizador de Viajes v4.0 · Los precios se confirman en Admin.</footer>
 <script>
 /* v3.1: pinta el nombre guardado en el pie sin esperar a los scripts grandes. */
 (function(){try{var c=JSON.parse(localStorage.getItem('cotizador.config.v2')||'null');var f=document.getElementById('siteFooterName');if(f&&c&&c.businessName)f.textContent=c.businessName;}catch(e){}})();
@@ -482,7 +483,9 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 <button id="pdfBtn" class="rounded-xl bg-slate-900 dark:bg-white px-4 py-2.5 text-sm font-bold text-white dark:text-slate-900 disabled:opacity-40" type="button" disabled>Descargar PDF</button>
 <button id="jpegBtn" class="rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-4 py-2.5 text-sm font-bold text-slate-800 dark:text-slate-200 disabled:opacity-40" type="button" disabled>Descargar JPEG</button>
 <button id="waBtn" class="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-40" type="button" disabled>Enviar por WhatsApp</button>
+<button id="aiMsgBtn" class="rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-bold text-white" type="button" style="display:none">Redactar mensaje con IA</button>
 </div>
+<div id="aiMsgBox" class="mt-3 hidden rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 p-3"><textarea id="aiMsgText" rows="5" class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white"></textarea><div class="mt-2 flex flex-wrap gap-2"><button id="aiMsgCopy" class="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200" type="button">Copiar</button><button id="aiMsgWa" class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white" type="button">Abrir en WhatsApp</button></div><p id="aiMsgNote" class="mt-1 text-xs text-slate-500 dark:text-slate-400"></p></div>
 <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">WhatsApp abre el chat con el resumen y el folio. El archivo PDF/JPEG se adjunta manualmente desde tu teléfono o computadora, porque WhatsApp Web no permite adjuntar archivos directamente desde el navegador.</p>
 </div></div>
 
@@ -516,6 +519,7 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 <button class="tab-btn rounded-full border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200" data-tab="ticket" type="button">Ticket</button>
 <button class="tab-btn rounded-full border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200" data-tab="personalizacion" type="button">Personalización</button>
 <button class="tab-btn rounded-full border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200" data-tab="permisos" type="button">Permisos</button>
+<button class="tab-btn rounded-full border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200" data-tab="asistente" type="button">Asistente IA</button>
 </div>
 <div id="adminContent" class="mt-4"></div>
 <div class="mt-4"><button id="logoutBtn" class="rounded-xl bg-red-600 px-4 py-2.5 text-sm font-bold text-white" type="button">Cerrar sesión</button></div>
@@ -548,16 +552,17 @@ const DEFAULTS={
     rounding:0, roundTrip:false, includeFuel:false, defaultFuel:'Magna',
     fuelPrice:{Magna:24.50, Premium:26.40, 'Diésel':25.90}, efficiency:{moto:28, auto:13, camioneta:9}},
   mapProvider:'osm',
-  cotizador:{tomtomKey:'', cartoKey:'', cartoStyle:'voyager'},
+  cotizador:{tomtomKey:'', cartoKey:'', cartoStyle:'voyager', geminiKey:''},
   map:{apiKey:''},
   ticket:{showLogo:true,showMap:true,showBreakdown:true,showCustomer:true,showStops:true,showFolio:true,qrLink:'',qrSource:'folio',logoAlign:'left',logo:'',primary:'#0f172a',accent:'#059669',bg:'#ffffff',text:'#0f172a',font:'Inter',icon:'ticket'},
   transit:{routeType:'fastest',avoidTolls:false,avoidMotorways:false},
   overlays:{traffic:true,trafficSet:false,incidents:false},
   updatedAt:0, adminAvatar:'', showFareComparison:true, competitiveVsSemov:true, competitiveMarginPct:5,
   theme:{mode:'light',preset:'grafito',primary:'#0f172a',accent:'#059669',font:'Inter'},
-  ownerEmail:'', adminUsers:[]
+  ownerEmail:'', adminUsers:[],
+  ai:{enabled:true,model:'gemini-2.5-flash'}
 };
-const LS_CFG='cotizador.config.v2', LS_CONN='cotizador.siteConnection', LS_HIST='cotizador.history.v2', LS_PIN='cotizador.localPin.v2', LS_THEME='cotizador.theme.v2', LS_FREQ='cotizador.frequent.v2', LS_AVATAR='cotizador.adminAvatar.v2', LS_AUTH_CACHE='cotizador.authCache.v2', LS_LOCAL_ADMIN='cotizador.localAdmin.v2';
+const LS_CFG='cotizador.config.v2', LS_CONN='cotizador.siteConnection', LS_HIST='cotizador.history.v2', LS_PIN='cotizador.localPin.v2', LS_THEME='cotizador.theme.v2', LS_FREQ='cotizador.frequent.v2', LS_AVATAR='cotizador.adminAvatar.v2', LS_AUTH_CACHE='cotizador.authCache.v2', LS_LOCAL_ADMIN='cotizador.localAdmin.v2', LS_LEARNED='cotizador.learned.v2';
 function loadLocal(){try{const c=JSON.parse(localStorage.getItem(LS_CFG)||'null');return c||null;}catch(e){return null;}}
 function deepMerge(base,over){const out=JSON.parse(JSON.stringify(base));if(!over)return out;for(const k of Object.keys(over)){if(over[k]&&typeof over[k]==='object'&&!Array.isArray(over[k])&&out[k]&&typeof out[k]==='object')Object.assign(out[k],over[k]);else out[k]=over[k];}return out;}
 let config=deepMerge(DEFAULTS,loadLocal());
@@ -645,7 +650,7 @@ function initTheme(){applySiteTheme();}
 /* ============ Supabase ============ */
 let supa=null, adminSession=null, localAdmin=false;
 let currentAdminRole='admin', isOwner=false, authResolved=false, authOptimistic=false;
-const EDITOR_TABS=['negocio','tarifas','ticket','historial'];
+const EDITOR_TABS=['negocio','tarifas','ticket','historial','asistente'];
 function initSupabase(){
   const c=siteConnection();
   if(c.SUPABASE_URL&&c.SUPABASE_ANON_KEY&&window.supabase){
@@ -675,6 +680,7 @@ async function syncFromSupabase(){
       const rc=remote.cotizador||{}, rm=remote.map||{};
       if(!config.cotizador.tomtomKey&&rc.tomtomKey)config.cotizador.tomtomKey=rc.tomtomKey;
       if(!config.cotizador.cartoKey&&rc.cartoKey)config.cotizador.cartoKey=rc.cartoKey;
+      if(!config.cotizador.geminiKey&&rc.geminiKey)config.cotizador.geminiKey=rc.geminiKey;
       if(!config.map.apiKey&&rm.apiKey)config.map.apiKey=rm.apiKey;
       if(!config.cotizador.cartoStyle&&rc.cartoStyle)config.cotizador.cartoStyle=rc.cartoStyle;
     }
@@ -728,10 +734,10 @@ async function syncToSupabase(){
   try{
     const {data:cur}=await supa.from('catalog_settings').select('data').eq('id',1).maybeSingle();
     const merged=Object.assign({},(cur&&cur.data)||{});
-    merged.cotizador={tomtomKey:edgeKeysActive?storedKeys.tomtomKey||'':config.cotizador.tomtomKey||'',cartoKey:edgeKeysActive?storedKeys.cartoKey||'':config.cotizador.cartoKey||'',cartoStyle:config.cotizador.cartoStyle||'voyager'};
+    merged.cotizador={tomtomKey:edgeKeysActive?storedKeys.tomtomKey||'':config.cotizador.tomtomKey||'',cartoKey:edgeKeysActive?storedKeys.cartoKey||'':config.cotizador.cartoKey||'',cartoStyle:config.cotizador.cartoStyle||'voyager',geminiKey:config.cotizador.geminiKey||''};
     merged.map={apiKey:edgeKeysActive?storedKeys.cartoKey||'':config.cotizador.cartoKey||config.map.apiKey||''};
     config.updatedAt=Date.now();
-    merged.cotizadorConfig={businessName:config.businessName,tagline:config.tagline,whatsapp:config.whatsapp,social:config.social,origin:config.origin,pricing:config.pricing,mapProvider:config.mapProvider||'osm',businessIcon:config.businessIcon||'',ticket:config.ticket,transit:config.transit,overlays:config.overlays,updatedAt:config.updatedAt,adminAvatar:config.adminAvatar||'',theme:config.theme,adminUsers:config.adminUsers||[],ownerEmail:config.ownerEmail||'',showFareComparison:config.showFareComparison!==false,competitiveVsSemov:config.competitiveVsSemov!==false,competitiveMarginPct:(typeof config.competitiveMarginPct==='number'?config.competitiveMarginPct:5)};
+    merged.cotizadorConfig={businessName:config.businessName,tagline:config.tagline,whatsapp:config.whatsapp,social:config.social,origin:config.origin,pricing:config.pricing,mapProvider:config.mapProvider||'osm',businessIcon:config.businessIcon||'',ticket:config.ticket,transit:config.transit,overlays:config.overlays,updatedAt:config.updatedAt,adminAvatar:config.adminAvatar||'',theme:config.theme,adminUsers:config.adminUsers||[],ownerEmail:config.ownerEmail||'',showFareComparison:config.showFareComparison!==false,competitiveVsSemov:config.competitiveVsSemov!==false,competitiveMarginPct:(typeof config.competitiveMarginPct==='number'?config.competitiveMarginPct:5),ai:config.ai||{enabled:true,model:'gemini-2.5-flash'}};
     const {error}=await supa.from('catalog_settings').upsert({id:1,data:merged},{onConflict:'id'});
     return !error;
   }catch(e){return false;}
@@ -1157,22 +1163,183 @@ function parseAddress(raw){
   if(!out.street)out.missing.push('calle');
   return out;
 }
-function aiInterpret(){
-  const raw=$('aiInput').value.trim();
-  if(!raw){toast('Escribe el destino como lo dirías.','error');return;}
-  const p=parseAddress(raw);
+function showInterpretBox(p,viaAi){
   const box=$('aiBox'); box.classList.add('open');
-  box.innerHTML='<b>Interpretación de la asistente</b><div class="grid grid-cols-[110px_1fr] gap-x-2 gap-y-1 text-[13px] my-2">'
+  box.innerHTML='<b>Interpretación de la asistente'+(viaAi?' (con IA)':'')+'</b><div class="grid grid-cols-[110px_1fr] gap-x-2 gap-y-1 text-[13px] my-2">'
     +'<b class="text-slate-500 font-semibold">Calle</b><span>'+esc(p.street||'—')+'</span><b class="text-slate-500 font-semibold">Número</b><span>'+esc(p.number?('#'+p.number):'—')+'</span>'
     +'<b class="text-slate-500 font-semibold">Colonia</b><span>'+esc(p.colony||'—')+'</span><b class="text-slate-500 font-semibold">Ciudad</b><span>'+esc(p.city)+'</span>'
     +'<b class="text-slate-500 font-semibold">Referencias</b><span>'+esc(p.references||'—')+'</span><b class="text-slate-500 font-semibold">Confianza</b><span>'+p.confidence+'%</span></div>'
-    +(()=>{const miss=p.missing.filter(m=>m!=='número (#)');const numNote=p.number?'':'<p class="text-xs">Número exterior: opcional. El ticket se genera igual sin él.</p>';return (miss.length?'<p class="text-xs">Falta: <b>'+esc(miss.join(', '))+'</b>. Agrégalo para ser más certero en el mapa.</p>':'<p class="text-xs">Dirección completa. Lista para buscar.</p>')+numNote;})()
+    +(()=>{const miss=(p.missing||[]).filter(m=>m!=='número (#)');const numNote=p.number?'':'<p class="text-xs">Número exterior: opcional. El ticket se genera igual sin él.</p>';return (miss.length?'<p class="text-xs">Falta: <b>'+esc(miss.join(', '))+'</b>. Agrégalo para ser más certero en el mapa.</p>':'<p class="text-xs">Dirección completa. Lista para buscar.</p>')+numNote;})()
     +'<div class="mt-2"><button class="rounded-lg bg-slate-900 dark:bg-white px-3 py-1.5 text-xs font-bold text-white dark:text-slate-900" id="aiApply" type="button">Aplicar y buscar</button></div>';
   $('aiApply').onclick=()=>{
     const q=[p.street,p.number?('#'+p.number):'',p.colony?('Col. '+p.colony):'',p.city].filter(Boolean).join(', ');
     $('destInput').value=q; if(p.number)$('destNumber').value=p.number; if(p.references)$('destRefs').value=p.references;
     searchDestinations(q); $('destInput').focus();
   };
+}
+async function aiInterpret(){
+  const raw=$('aiInput').value.trim();
+  if(!raw){toast('Escribe el destino como lo dirías.','error');return;}
+  if(aiReady()){
+    try{
+      const r=await interpretDestinationAI(raw);
+      if(r){
+        if(r.place){setDestination(r.place.lat,r.place.lng,r.place.label);toast('Lugar reconocido: '+r.place.label,'ok');if(destPoint)computeRoute();return;}
+        if(r.p){showInterpretBox(r.p,true);return;}
+      }
+    }catch(e){}
+  }
+  showInterpretBox(parseAddress(raw),false);
+}
+
+/* ============ Asistente IA con Gemini (v4.0) ============
+   Solo para admin/editor (adminSession o PIN local). La pagina
+   publica NUNCA llama a Gemini. A Gemini solo se le mandan datos
+   del viaje (direcciones, rutas, km, minutos, tarifas, zonas SEMOV):
+   NUNCA nombre ni telefono del pasajero. El mensaje de WhatsApp se
+   redacta con el marcador {nombre} y se reemplaza LOCALMENTE con el
+   nombre del formulario. La clave vive en
+   config.cotizador.geminiKey (Admin > Asistente IA), guardada en
+   Supabase (catalog_settings, data.cotizador) y en localStorage como
+   la de TomTom. Nunca va en el archivo. */
+let GEMINI_TIMEOUT_MS=25000;
+function aiAdmin(){return !!(adminSession||localAdmin);}
+function geminiKey(){return ((config.cotizador&&config.cotizador.geminiKey)||'').trim();}
+function aiReady(){return aiAdmin()&&config.ai&&config.ai.enabled!==false&&!!geminiKey();}
+function geminiModel(){return ((config.ai&&config.ai.model)||'gemini-2.5-flash').trim()||'gemini-2.5-flash';}
+async function geminiCall(prompt,wantJson){
+  const key=geminiKey(); if(!key)return null;
+  const ctrl=new AbortController(); const to=setTimeout(()=>ctrl.abort(),GEMINI_TIMEOUT_MS);
+  try{
+    const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(geminiModel())+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:Object.assign({temperature:0.2},wantJson?{responseMimeType:'application/json'}:{})}),signal:ctrl.signal});
+    if(!r.ok)return null;
+    const d=await r.json();
+    const t=d&&d.candidates&&d.candidates[0]&&d.candidates[0].content&&d.candidates[0].content.parts&&d.candidates[0].content.parts[0]&&d.candidates[0].content.parts[0].text;
+    return (typeof t==='string'&&t.trim())?t.trim():null;
+  }catch(e){return null;}
+  finally{clearTimeout(to);}
+}
+function geminiJson(text){
+  if(!text)return null;
+  const m=String(text).match(/\{[\s\S]*\}/);
+  if(!m)return null;
+  try{return JSON.parse(m[0]);}catch(e){return null;}
+}
+async function testGeminiKey(){
+  const st=$('aiKeyStatus');
+  const key=($('aiGeminiKey')?$('aiGeminiKey').value.trim():'')||geminiKey();
+  if(!key){if(st)st.textContent='Pega primero tu clave Gemini.';return;}
+  if(st)st.textContent='Probando conexión…';
+  const ctrl=new AbortController(); const to=setTimeout(()=>ctrl.abort(),GEMINI_TIMEOUT_MS);
+  try{
+    const model=($('aiModel')?$('aiModel').value.trim():'')||geminiModel();
+    const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{parts:[{text:'Responde solo con la palabra OK.'}]}],generationConfig:{temperature:0}}),signal:ctrl.signal});
+    if(!r.ok){if(st)st.textContent='Gemini respondió con error HTTP '+r.status+'. Revisa la clave y el modelo.';return;}
+    const d=await r.json();
+    const t=d&&d.candidates&&d.candidates[0]&&d.candidates[0].content&&d.candidates[0].content.parts&&d.candidates[0].content.parts[0]&&d.candidates[0].content.parts[0].text;
+    if(st)st.textContent=(t&&t.trim())?'Conexión correcta. Gemini respondió.':'Conexión correcta, pero sin respuesta de texto.';
+  }catch(e){if(st)st.textContent='No se pudo contactar a Gemini. Revisa tu conexión y la clave.';}
+  finally{clearTimeout(to);}
+}
+
+/* Lugares aprendidos (v4.0): se guardan al generar un ticket. */
+function loadLearned(){try{const l=JSON.parse(localStorage.getItem(LS_LEARNED)||'[]');return Array.isArray(l)?l:[];}catch(e){return [];}}
+function saveLearned(l){try{localStorage.setItem(LS_LEARNED,JSON.stringify(l));}catch(e){}}
+function learnPlaceFromQuote(q){
+  if(!q||!q.destination||!destPoint)return;
+  const label=String(q.destination.address||destPoint.address||'').trim(); if(!label)return;
+  const list=loadLearned();
+  const ex=list.find(x=>x.label===label);
+  if(ex){ex.uses=(ex.uses||0)+1;ex.lastUsed=Date.now();ex.lat=destPoint.lat;ex.lng=destPoint.lng;}
+  else list.unshift({label:label,lat:destPoint.lat,lng:destPoint.lng,uses:1,lastUsed:Date.now()});
+  list.sort((a,b)=>(b.uses||0)-(a.uses||0));
+  saveLearned(list.slice(0,50));
+}
+function renderLearnedList(){
+  const el=$('aiLearnedList'); if(!el)return;
+  const list=loadLearned();
+  if(!list.length){el.innerHTML='<p class="text-sm text-slate-500 dark:text-slate-400">Aún no hay lugares aprendidos. Se guardan solos cada vez que generas un ticket.</p>';return;}
+  el.innerHTML=list.map((x,i)=>'<div class="flex items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2"><div class="min-w-0"><p class="text-sm font-bold text-slate-900 dark:text-white truncate">'+esc(x.label)+'</p><p class="text-xs text-slate-500 dark:text-slate-400">'+(x.uses||1)+' viaje(s) · último: '+esc(new Date(x.lastUsed||Date.now()).toLocaleDateString('es-MX'))+'</p></div><button class="rounded-lg border border-red-200 dark:border-red-800 px-2.5 py-1 text-xs font-bold text-red-600 dark:text-red-400" data-ai-del="'+i+'" type="button">Eliminar</button></div>').join('');
+  el.querySelectorAll('[data-ai-del]').forEach(b=>{b.onclick=()=>{const l=loadLearned();const i=Number(b.dataset.aiDel);if(isNaN(i)||i<0||i>=l.length)return;l.splice(i,1);saveLearned(l);renderLearnedList();toast('Lugar eliminado.','ok');};});
+}
+
+/* Interpretar destino con IA (v4.0): devuelve {place} si reconoce un
+   lugar aprendido (confianza >= 0.8), {p} con los campos de la
+   direccion, o null si no se puede usar (entonces mandan las reglas). */
+async function interpretDestinationAI(raw){
+  const learned=loadLearned().slice(0,10).map(x=>({etiqueta:x.label,usos:x.uses||1}));
+  const freq=loadFrequent().slice(0,10).map(x=>({origen:x.origin,destino:x.dest}));
+  const prompt='Eres un asistente que interpreta direcciones en Manzanillo, Colima, México. El usuario escribió el destino así: "'+String(raw).replace(/"/g,'')+'". '
+    +'Lugares aprendidos (etiqueta y usos): '+JSON.stringify(learned)+'. Rutas frecuentes: '+JSON.stringify(freq)+'. '
+    +'Responde SOLO con un JSON: {"calle": "...", "numero": "...", "colonia": "...", "referencias": "...", "lugarAprendido": "etiqueta exacta de la lista o null", "confianza": 0.0-1.0}. '
+    +'Si el texto se refiere claramente a un lugar aprendido, pon su etiqueta exacta en lugarAprendido y confianza 0.9 o más. Si no, lugarAprendido null. No inventes calles ni números: si algo no está en el texto, déjalo vacío.';
+  const txt=await geminiCall(prompt,true);
+  const j=geminiJson(txt); if(!j)return null;
+  const conf=Number(j.confianza); if(!isFinite(conf))return null;
+  if(j.lugarAprendido&&conf>=0.8){
+    const place=loadLearned().find(x=>x.label===String(j.lugarAprendido));
+    if(place&&isFinite(place.lat)&&isFinite(place.lng))return {place:place};
+  }
+  const p={street:String(j.calle||'').trim(),number:String(j.numero||'').trim(),colony:String(j.colonia||'').trim(),references:String(j.referencias||'').trim(),city:'Manzanillo',confidence:Math.round(Math.max(0,Math.min(1,conf))*100),missing:[]};
+  if(!p.street)return null;
+  if(!p.colony)p.missing.push('colonia');
+  return {p:p};
+}
+
+/* Resumen del historial con IA (v4.0): solo datos del viaje, nunca
+   datos del pasajero (el historial guarda la cotizacion completa). */
+async function generateHistorySummary(){
+  const out=$('aiSummaryResult'); if(!out)return;
+  if(!aiReady()){out.innerHTML='<p class="text-sm text-slate-500 dark:text-slate-400">Activa el asistente y pega tu clave Gemini para generar el resumen.</p>';return;}
+  const rows=loadHistory().slice(0,50).map(q=>({origen:q.origin&&q.origin.address||'',destino:q.destination&&q.destination.address||'',km:Number(q.km||0),minutos:Number(q.minutes||0),total:Number(q.total||0),fecha:q.dateText||''}));
+  if(rows.length<3){out.innerHTML='<p class="text-sm text-slate-500 dark:text-slate-400">Aún no hay suficientes cotizaciones para resumir.</p>';return;}
+  out.innerHTML='<p class="text-sm text-slate-500 dark:text-slate-400">Generando resumen con IA…</p>';
+  const prompt='Eres un asistente del negocio "Krispin Viajes" en Manzanillo, Colima. Estas son las últimas '+rows.length+' cotizaciones (solo origen, destino, km, minutos, total en pesos y fecha; sin datos de clientes): '+JSON.stringify(rows)+'. '
+    +'Escribe en español un resumen corto con: 1) las 5 rutas más repetidas con su conteo, 2) las horas pico (por la hora de la fecha), 3) el ticket promedio, 4) una o dos sugerencias cortas para el negocio. Usa formato simple con guiones. No inventes datos que no estén en la lista.';
+  const txt=await geminiCall(prompt,false);
+  if(!txt){toast('No se pudo generar el resumen. Inténtalo de nuevo.','error');out.innerHTML='<p class="text-sm text-slate-500 dark:text-slate-400">No se pudo generar el resumen.</p>';return;}
+  out.innerHTML='<p class="text-xs text-slate-500 dark:text-slate-400 mb-2">Generado: '+esc(new Date().toLocaleString('es-MX'))+'</p><div class="whitespace-pre-wrap text-sm text-slate-800 dark:text-slate-100">'+esc(txt)+'</div>';
+}
+
+/* Redactar mensaje de WhatsApp con IA (v4.0, modal del ticket).
+   A Gemini solo van datos del viaje; el nombre se reemplaza
+   LOCALMENTE y el telefono solo se usa para el enlace wa.me. */
+async function draftWhatsAppMessage(){
+  const q=currentQuote; if(!q)return;
+  const box=$('aiMsgBox'), ta=$('aiMsgText'), note=$('aiMsgNote');
+  if(!aiReady()){toast('Activa el asistente y pega tu clave Gemini.','error');return;}
+  if(box)box.classList.remove('hidden');
+  if(ta)ta.value='Redactando mensaje con IA…';
+  const comp=(()=>{try{return computeFareComparison();}catch(e){return null;}})();
+  const ctx={folio:q.folio,origen:q.origin.address,destino:q.destination.address,km:Number(q.km||0),minutos:Number(q.minutes||0),llegada:q.etaText||'',total:Number(q.total||0),tarifaOficial:(comp&&comp.oficial)||null,ahorro:(comp&&comp.diferencia>0?comp.diferencia:null),idaVuelta:!!q.roundTrip,vehiculo:q.vehicle||'auto'};
+  const prompt='Eres el asistente de "Krispin Viajes" en Manzanillo. Redacta en español un mensaje corto y amable para WhatsApp con los datos de este viaje (usa el marcador {nombre} donde iría el nombre del pasajero, por ejemplo "Hola {nombre}, ..."): '+JSON.stringify(ctx)+'. '
+    +'Incluye origen, destino, distancia, tiempo estimado, total a pagar y, si hay ahorro frente a la tarifa oficial de taxi, menciónalo. Máximo 6 líneas. No inventes datos ni agregues precios que no estén en los datos.';
+  const txt=await geminiCall(prompt,false);
+  if(!txt){toast('No se pudo redactar el mensaje. Inténtalo de nuevo.','error');if(ta)ta.value='';return;}
+  const name=(($('customerName')?$('customerName').value.trim():'')||(q.customer&&q.customer.name||''));
+  let msg=txt;
+  if(name)msg=msg.split('{nombre}').join(name);
+  else msg=msg.replace(/Hola\s*\{nombre\}\s*,?/i,'Hola,').split('{nombre}').join('');
+  if(ta)ta.value=msg;
+  const phone=(($('customerPhone')?$('customerPhone').value:'')||'').replace(/\D/g,'');
+  const wa=$('aiMsgWa');
+  if(wa){
+    if(phone){wa.disabled=false;if(note)note.textContent='Se abrirá WhatsApp con el número del pasajero.';}
+    else{wa.disabled=true;if(note)note.textContent='Escribe el WhatsApp del pasajero para abrirlo en WhatsApp.';}
+  }
+}
+function aiMsgOpenWhatsApp(){
+  const ta=$('aiMsgText'); if(!ta||!ta.value.trim())return;
+  const phone=(($('customerPhone')?$('customerPhone').value:'')||'').replace(/\D/g,'');
+  if(!phone){toast('Escribe el WhatsApp del pasajero.','error');return;}
+  const dial=(selectedDialCode||'+52').replace('+','');
+  let num=phone; if(num.indexOf(dial)===0)num=num.slice(dial.length);
+  window.open('https://wa.me/'+dial+num+'?text='+encodeURIComponent(ta.value.trim()),'_blank');
+}
+async function aiMsgCopy(){
+  const ta=$('aiMsgText'); if(!ta||!ta.value.trim())return;
+  try{await navigator.clipboard.writeText(ta.value);toast('Mensaje copiado.','ok');}
+  catch(e){try{ta.select();document.execCommand('copy');toast('Mensaje copiado.','ok');}catch(e2){toast('No se pudo copiar. Selecciónalo manualmente.','error');}}
 }
 
 /* ============ Parser de enlaces de Google Maps / Apple Maps ============ */
@@ -2365,6 +2532,8 @@ function ticketHtml(q,tk){
 async function renderTicket(){
   const q=currentQuote; if(!q)return;
   $('pdfBtn').disabled=false; $('jpegBtn').disabled=false; $('waBtn').disabled=false;
+  const _ab=$('aiMsgBtn'); if(_ab)_ab.style.display=(aiReady()&&q)?'':'none';
+  const _mb=$('aiMsgBox'); if(_mb)_mb.classList.add('hidden');
   const tk=ticketCfg();
   $('ticketPreview').innerHTML=ticketHtml(q,tk);
   if(tk.showMap){
@@ -2731,6 +2900,17 @@ function adminTabHtml(tab){
   +'<div id="permList" class="space-y-2"><p class="text-sm text-slate-500 dark:text-slate-400">Cargando permisos…</p></div>'+'<div class="mt-5"><h4 class="text-xs font-bold text-slate-900 dark:text-white mb-2">Dispositivos por cuenta</h4>'+'<p class="text-xs text-slate-500 dark:text-slate-400 mb-2">Cada cuenta que no sea de la creadora puede usar como máximo los dispositivos de su límite (por defecto 1). La creadora no tiene límite. El modo local con PIN no tiene límite de dispositivos.</p>'+'<div id="permDevicesWarn" class="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 p-3 text-xs text-slate-700 dark:text-slate-200 mb-2" style="display:none"><b>Las funciones de dispositivos aún no están activas.</b><br>Ejecuta el supabase-admin.sql actualizado en Supabase &gt; SQL Editor &gt; New query &gt; Run.</div>'+'<div id="permDevicesList" class="space-y-2"><p class="text-sm text-slate-500 dark:text-slate-400">Cargando dispositivos…</p></div></div>'
   +'<div id="permGrantForm" class="mt-4 space-y-2.5"><h4 class="text-xs font-bold text-slate-900 dark:text-white">Otorgar permiso</h4><div><label class="'+labelCls+'">Correo del usuario</label><input id="permEmail" type="email" class="'+inputCls+'" placeholder="usuario@ejemplo.com"></div><div><label class="'+labelCls+'">Rol</label><select id="permRole" class="'+inputCls+'"><option value="admin">Administrador (todo el panel)</option><option value="editor">Editor (solo Negocio, Tarifas, Ticket e Historial)</option></select></div><button id="grantPermBtn" class="rounded-xl bg-slate-900 dark:bg-white px-4 py-2.5 text-sm font-bold text-white dark:text-slate-900" type="button">Otorgar permiso</button></div>'
   +'<p class="text-xs text-slate-500 dark:text-slate-400 mt-3">El usuario debe crear antes su cuenta en Supabase &gt; Authentication &gt; Users (o, en modo local, el permiso es solo un registro: el acceso real sigue siendo con el PIN). Solo el creador puede otorgar y quitar permisos; los demás administradores ven esta lista en solo lectura.</p>';
+  if(tab==='asistente'){
+    const ai=config.ai||{enabled:true,model:'gemini-2.5-flash'};
+    return '<h3 class="font-bold text-slate-900 dark:text-white mb-3">Asistente IA (Gemini)</h3>'
+    +'<div class="rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 p-3 text-xs text-slate-700 dark:text-slate-200 mb-3">Solo para administradores y editores: la página pública nunca usa la IA. A Gemini solo se le mandan datos del viaje (direcciones, rutas, km, minutos, tarifas, zonas SEMOV); <b>nunca el nombre ni el teléfono del pasajero</b>. La clave se guarda en Supabase (catalog_settings, data.cotizador) y como respaldo en este navegador, igual que la de TomTom. <b>Nunca queda en el archivo.</b> Crea tu clave gratis en <a href="https://aistudio.google.com" target="_blank" rel="noopener" class="font-bold underline">Google AI Studio</a>.</div>'
+    +'<div class="mb-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 p-3"><label class="flex items-center justify-between gap-3 cursor-pointer"><span class="text-sm font-bold text-slate-900 dark:text-white">Asistente IA</span><span class="relative inline-flex shrink-0"><input type="checkbox" id="aiEnabled" class="peer sr-only" '+(ai.enabled!==false?'checked':'')+'><span class="block h-6 w-11 rounded-full bg-slate-300 dark:bg-slate-600 peer-checked:bg-emerald-600 transition-colors"></span><span class="pointer-events-none absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform peer-checked:translate-x-5"></span></span></label></div>'
+    +'<div class="space-y-2.5"><div><label class="'+labelCls+'">Clave Gemini (Google AI Studio)</label><input id="aiGeminiKey" type="password" class="'+inputCls+'" value="'+esc((config.cotizador&&config.cotizador.geminiKey)||'')+'" placeholder="Pega tu clave Gemini"><div class="mt-1.5 flex flex-wrap gap-2"><button id="aiTestKey" class="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200" type="button">Probar conexión</button></div><p id="aiKeyStatus" class="text-xs text-slate-500 dark:text-slate-400 mt-1"></p></div>'
+    +'<div><label class="'+labelCls+'">Modelo Gemini</label><input id="aiModel" class="'+inputCls+'" value="'+esc(ai.model||'gemini-2.5-flash')+'" placeholder="gemini-2.5-flash"><p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Si Google retira el modelo, cambia el nombre aquí sin necesidad de un archivo nuevo.</p></div>'
+    +'<div><button id="saveAi" class="rounded-xl bg-slate-900 dark:bg-white px-4 py-2.5 text-sm font-bold text-white dark:text-slate-900" type="button">Guardar asistente</button></div></div>'
+    +'<h4 class="text-xs font-bold text-slate-900 dark:text-white mt-5 mb-2">Resumen del historial</h4><p class="text-xs text-slate-500 dark:text-slate-400 mb-2">Usa las últimas 50 cotizaciones (solo origen, destino, km, minutos, total y fecha; sin datos del pasajero).</p><div class="mb-3"><button id="aiSummaryBtn" class="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200" type="button">Generar resumen del historial</button></div><div id="aiSummaryResult" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 p-3 mb-3"><p class="text-sm text-slate-500 dark:text-slate-400">Aún no se ha generado un resumen.</p></div>'
+    +'<h4 class="text-xs font-bold text-slate-900 dark:text-white mb-2">Lugares aprendidos</h4><p class="text-xs text-slate-500 dark:text-slate-400 mb-2">Se guardan solos cada vez que generas un ticket. El asistente los reconoce cuando escribes el destino como lo dirías.</p><div id="aiLearnedList" class="space-y-2"></div>';
+  }
   if(tab==='ticket')return ticketAdminHtml();
   if(tab==='historial')return '<h3 class="font-bold text-slate-900 dark:text-white mb-3">Historial de cotizaciones</h3>'+historyHtml();
   return '';
@@ -2964,6 +3144,20 @@ function bindAdminTab(tab){
     document.querySelectorAll('[data-del]').forEach(b=>{b.onclick=()=>{const h=loadHistory();const i=Number(b.dataset.del);if(isNaN(i)||i<0||i>=h.length)return;h.splice(i,1);saveHistory(h);renderAdminTab('historial');toast('Cotización eliminada.','ok');};});
     const ch=$('clearHist'); if(ch)ch.onclick=()=>{if(!loadHistory().length)return;if(!confirm('¿Borrar todo el historial de cotizaciones de este navegador? Esta acción no se puede deshacer.'))return;saveHistory([]);renderAdminTab('historial');toast('Historial borrado.','ok');};
   }
+  if(tab==='asistente'){
+    const sw=$('aiEnabled'); if(sw)sw.onchange=async()=>{if(!config.ai)config.ai={enabled:true,model:'gemini-2.5-flash'};config.ai.enabled=sw.checked;await saveConfig();};
+    const tk=$('aiTestKey'); if(tk)tk.onclick=testGeminiKey;
+    const sv=$('saveAi'); if(sv)sv.onclick=async()=>{
+      if(!config.ai)config.ai={enabled:true,model:'gemini-2.5-flash'};
+      config.ai.enabled=$('aiEnabled')?$('aiEnabled').checked:true;
+      config.ai.model=($('aiModel')?$('aiModel').value.trim():'')||'gemini-2.5-flash';
+      if(!config.cotizador)config.cotizador={};
+      config.cotizador.geminiKey=$('aiGeminiKey')?$('aiGeminiKey').value.trim():'';
+      await saveConfig(); renderAdminTab('asistente');
+    };
+    const sm=$('aiSummaryBtn'); if(sm)sm.onclick=generateHistorySummary;
+    renderLearnedList();
+  }
 }
 
 /* ============ Login ============ */
@@ -3129,6 +3323,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
     if(!destPoint){toast('Elige un destino primero (buscador, enlace o mapa).','error');return;}
     if(!routeKm)await computeRoute();
     const q=calculateQuote(); if(!q)return;
+    learnPlaceFromQuote(q);
     renderFareComparison();
     maybeSaveFrequent(); saveQuote();
     $('ticketModal').classList.add('open'); renderTicket();
@@ -3139,6 +3334,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
       if(!destPoint){toast('Elige un destino primero para ver la vista previa.','error');return;}
       if(!routeKm)await computeRoute();
       const q=calculateQuote(); if(!q)return;
+      learnPlaceFromQuote(q);
       renderFareComparison();
     }
     $('ticketModal').classList.add('open'); renderTicket();
@@ -3146,6 +3342,9 @@ document.addEventListener('DOMContentLoaded',async()=>{
   $('viewProofBtn').onclick=()=>$('previewBtn').click();
   $('closeTicket').onclick=()=>$('ticketModal').classList.remove('open');
   $('pdfBtn').onclick=downloadPdf; $('jpegBtn').onclick=downloadJpeg; $('waBtn').onclick=sendWhatsApp;
+  const _amb=$('aiMsgBtn'); if(_amb)_amb.onclick=draftWhatsAppMessage;
+  const _amc=$('aiMsgCopy'); if(_amc)_amc.onclick=aiMsgCopy;
+  const _amw=$('aiMsgWa'); if(_amw)_amw.onclick=aiMsgOpenWhatsApp;
   // GPS y mapa
   $('gpsOriginBtn').onclick=()=>useGps('origin');
   $('gpsDestBtn').onclick=()=>useGps('dest');
