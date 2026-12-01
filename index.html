@@ -60,6 +60,7 @@ v3.2 (2026-11-30): enlaces cortos de Google Maps (maps.app.goo.gl) SÍ se resuel
 v3.3 (2026-11-30): efecto de carga (spinner) en vez del toast al resolver un enlace pegado; enlaces de Apple Maps (iOS) ya funcionan: parseMapUrl clasifica maps.apple/p/ como corto y lee coordinate=/address=/name= de los enlaces largos de Apple; caso de Anahi https://maps.apple/p/Vmj6qB4Z4qJ~MM -> 19.087439, -104.295746 (Boulevard Miguel de la Madrid). La pista de error y el botón de abrir ya dicen el proveedor correcto (Apple Maps / Google Maps).
 v3.4 (2026-12-01): SOLO inicio de sesión. Verificación de rol en UNA sola llamada get_my_admin_role (sin is_catalog_admin) en login y al cargar; botón "Verificando…" deshabilitado durante la verificación; botón "Continuar con Google" (signInWithOAuth, vuelve a esta página) con manejo neutro de ?error= y de proveedor no activado; ver/ocultar contraseña en #adminPassword y #pinInput (ojo SVG, type=button, Enter sigue enviando); sin menciones de Supabase en el login (leyenda retirada, #adminConnStatus y caja del PIN neutros, toasts sin nombres de RPC). Tarifas sin cambios: total del ejemplo $35.00.
 v3.5 (2026-12-01): comparación con el tarifario oficial de taxi SEMOV Manzanillo en el Resumen de tarifa (datos oficiales incrustados, versión 6, oct 2026: 43 zonas + matriz 43×43, $40–$211; no depende de la API en vivo); interruptor #showFareComparison en Admin > Tarifas (activado por defecto, se sincroniza como el resto de la config); la caja solo aparece si origen y destino caen en zonas del tarifario y nunca va en el ticket. Tarifas sin cambios: total del ejemplo $35.00.
+v3.6 (2026-12-01): límite de dispositivos por cuenta (máximo 1 por defecto; la creadora no tiene límite; el admin designa por cuenta si puede usar más de 1, con revocación en Permisos; el modo local con PIN no tiene límite). Registro del dispositivo al iniciar sesión (correo o Google) y al restaurar sesión; si el límite está lleno se cierra la sesión con aviso y no se abre el panel; si la comprobación falla por red, entra con aviso. Heartbeat cada 5 min: si el admin libera el dispositivo, la sesión se cierra. RPCs nuevas en supabase-admin.sql (paso 8). Tarifas sin cambios: total del ejemplo $35.00.
 -->
 <head>
 <meta charset="UTF-8">
@@ -462,7 +463,7 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 </aside>
 </div>
 </main>
-<footer class="pb-8 text-center text-xs text-slate-500 dark:text-slate-400"><span id="siteFooterName"></span> · Cotizador de Viajes v3.5 · Los precios se confirman en Admin.</footer>
+<footer class="pb-8 text-center text-xs text-slate-500 dark:text-slate-400"><span id="siteFooterName"></span> · Cotizador de Viajes v3.6 · Los precios se confirman en Admin.</footer>
 <script>
 /* v3.1: pinta el nombre guardado en el pie sin esperar a los scripts grandes. */
 (function(){try{var c=JSON.parse(localStorage.getItem('cotizador.config.v2')||'null');var f=document.getElementById('siteFooterName');if(f&&c&&c.businessName)f.textContent=c.businessName;}catch(e){}})();
@@ -799,6 +800,168 @@ async function fetchMyRole(preRole){
   }catch(e){}
 }
 
+
+/* ============ Límite de dispositivos por cuenta (v3.6) ============
+   Un "dispositivo" es un identificador estable guardado en este
+   navegador (localStorage + crypto.randomUUID) con una etiqueta legible
+   (navegador + plataforma). Borrar los datos del navegador genera un
+   dispositivo nuevo: el usuario bloqueado debe pedir al admin que
+   libere su dispositivo o que le suba el límite. El modo local con PIN
+   no tiene límite de dispositivos. La creadora (admin más antigua)
+   tampoco tiene límite. Las RPC viven en supabase-admin.sql (paso 8). */
+const LS_DEVICE='cotizador.device.v2';
+function getDeviceId(){
+  try{
+    let id=localStorage.getItem(LS_DEVICE);
+    if(!id){
+      id=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():'dev-'+Date.now()+'-'+Math.random().toString(36).slice(2);
+      localStorage.setItem(LS_DEVICE,id);
+    }
+    return id;
+  }catch(e){return 'dev-'+Date.now();}
+}
+function deviceLabel(){
+  try{
+    const ua=navigator.userAgent||'';
+    let b='Navegador';
+    if(/Edg\//.test(ua))b='Edge';
+    else if(/OPR\//.test(ua))b='Opera';
+    else if(/Chrome\//.test(ua))b='Chrome';
+    else if(/Firefox\//.test(ua))b='Firefox';
+    else if(/Safari\//.test(ua))b='Safari';
+    let os='';
+    if(/Windows/.test(ua))os='Windows';
+    else if(/Android/.test(ua))os='Android';
+    else if(/iPhone|iPad/.test(ua))os='iOS';
+    else if(/Mac OS/.test(ua))os='macOS';
+    else if(/Linux/.test(ua))os='Linux';
+    return b+(os?' en '+os:'');
+  }catch(e){return 'Este navegador';}
+}
+let deviceHeartbeatTimer=null;
+function stopDeviceHeartbeat(){if(deviceHeartbeatTimer){clearInterval(deviceHeartbeatTimer);deviceHeartbeatTimer=null;}}
+async function deviceHeartbeatTick(){
+  try{
+    const r=await supa.rpc('heartbeat_device',{p_device_id:getDeviceId()});
+    if(!r.error&&r.data===false){
+      stopDeviceHeartbeat();
+      await logoutAdmin(true);
+      toast('Tu sesión se cerró porque el administrador liberó este dispositivo.','error');
+      return false;
+    }
+  }catch(e){}
+  return true;
+}
+function startDeviceHeartbeat(){
+  stopDeviceHeartbeat();
+  if(!supa||!adminSession||localAdmin)return;
+  deviceHeartbeatTimer=setInterval(deviceHeartbeatTick,5*60*1000);
+}
+async function registerThisDevice(){
+  if(!supa||!adminSession)return {ok:true,skipped:true};
+  try{
+    const r=await supa.rpc('register_device',{p_device_id:getDeviceId(),p_label:deviceLabel()});
+    if(r.error)return {ok:null,error:r.error};
+    const d=r.data;
+    if(d&&d.ok===false&&d.reason==='device_limit')return {ok:false,limit:true,max:d.max,count:d.count};
+    return {ok:true};
+  }catch(e){return {ok:null,error:e};}
+}
+async function enforceDeviceLimit(){
+  const res=await registerThisDevice();
+  if(res.ok===false){
+    try{await supa.auth.signOut();}catch(e){}
+    stopDeviceHeartbeat();
+    try{localStorage.removeItem(LS_AUTH_CACHE);localStorage.removeItem(LS_LOCAL_ADMIN);}catch(e){}
+    cachedAuthEmail=''; cachedAuthAvatar=''; currentAdminRole='admin'; isOwner=false; authResolved=true;
+    adminSession=null; localAdmin=false;
+    $('adminPanel').classList.add('hidden'); $('loginBox').classList.remove('hidden');
+    refreshConnUI();
+    toast('Tu cuenta ya está en uso en otro dispositivo. Pide al administrador que libere tu dispositivo o que te permita usar más de uno.','error');
+    return false;
+  }
+  if(res.ok===null){
+    toast('No se pudo comprobar los dispositivos. Entraste, pero el límite se comprobará cuando vuelva la conexión.','');
+  }
+  return true;
+}
+let permDevices={}, permDevicesError='';
+function permLimitHtml(r){
+  const em=String(r.email||'');
+  if(r.is_owner)return '<p class="text-xs text-slate-500 dark:text-slate-400">Límite de dispositivos: <b>Sin límite</b> (creadora)</p>';
+  if(permMode!=='supabase')return '<p class="text-xs text-slate-500 dark:text-slate-400">Límite de dispositivos: sin límite en modo local (PIN).</p>';
+  const canEdit=isOwner||currentAdminRole==='admin';
+  const cur=(r.max_devices===null||r.max_devices===undefined)?'':String(r.max_devices);
+  const opts=[['1','1 dispositivo'],['2','2 dispositivos'],['3','3 dispositivos'],['5','5 dispositivos'],['','Sin límite']].map(function(o){return '<option value="'+o[0]+'"'+(cur===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('');
+  return '<p class="text-xs text-slate-500 dark:text-slate-400">Límite de dispositivos: <select data-maxdev="'+esc(em)+'" class="ml-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-2 py-1 text-xs font-bold text-slate-800 dark:text-slate-100"'+(canEdit?'':' disabled')+'>'+opts+'</select></p>';
+}
+async function loadPermDevices(){
+  const list=$('permDevicesList'); const warn=$('permDevicesWarn');
+  permDevices={}; permDevicesError='';
+  if(warn)warn.style.display='none';
+  if(permMode!=='supabase'){
+    if(list)list.innerHTML='<p class="text-sm text-slate-500 dark:text-slate-400">En modo local (PIN) no hay límite de dispositivos ni registro.</p>';
+    return;
+  }
+  if(!supa||!adminSession){if(list)list.innerHTML='';return;}
+  try{
+    for(const row of permRows){
+      const em=String(row.email||''); if(!em)continue;
+      const r=await supa.rpc('list_user_devices',{p_email:em});
+      if(r.error)throw r.error;
+      permDevices[em]=Array.isArray(r.data)?r.data:[];
+    }
+  }catch(e){
+    permDevices={}; permDevicesError=(e&&e.message)||'No se pudieron cargar los dispositivos.';
+    if(warn)warn.style.display='';
+    if(list)list.innerHTML='';
+    return;
+  }
+  renderPermDevices();
+}
+function renderPermDevices(){
+  const list=$('permDevicesList'); if(!list)return;
+  if(!permRows.length){list.innerHTML='<p class="text-sm text-slate-500 dark:text-slate-400">Aún no hay usuarios con permiso registrados.</p>';return;}
+  list.innerHTML=permRows.map(function(row){
+    const em=String(row.email||'');
+    const devs=permDevices[em]||[];
+    const items=devs.length?devs.map(function(d){
+      const lbl=String(d.label||'Dispositivo');
+      const seen=d.last_seen?new Date(d.last_seen).toLocaleString('es-MX',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'—';
+      return '<div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1.5"><div class="min-w-0"><p class="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">'+esc(lbl)+'</p><p class="text-[11px] text-slate-500 dark:text-slate-400">Última vez: '+esc(seen)+'</p></div><button type="button" data-revoke-dev="'+esc(String(d.device_id||''))+'" data-revoke-user="'+esc(String(d.user_id||''))+'" class="rounded-lg border border-slate-300 dark:border-slate-600 px-2.5 py-1 text-[11px] font-bold text-red-600 dark:text-red-400" '+((isOwner||currentAdminRole==='admin')?'':'disabled style="opacity:.45"')+'>Liberar</button></div>';
+    }).join(''):'<p class="text-xs text-slate-500 dark:text-slate-400">Sin dispositivos registrados.</p>';
+    return '<div class="rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2"><p class="text-sm font-bold text-slate-900 dark:text-white truncate mb-1.5">'+esc(em)+(row.is_owner?' <span class="text-[10px] font-bold uppercase text-amber-700 dark:text-amber-400">· Creador</span>':'')+'</p><div class="space-y-1.5">'+items+'</div></div>';
+  }).join('');
+  list.querySelectorAll('[data-revoke-dev]').forEach(function(b){b.onclick=function(){revokeDevice(b.dataset.revokeUser,b.dataset.revokeDev);};});
+}
+async function setMaxDevices(email,maxVal){
+  email=String(email||'').trim().toLowerCase();
+  if(!(isOwner||currentAdminRole==='admin')){toast('Solo el creador o un administrador puede cambiar el límite de dispositivos.','error');return;}
+  const pMax=(maxVal===''||maxVal===null||maxVal===undefined)?null:Number(maxVal);
+  if(pMax!==null&&(!Number.isInteger(pMax)||pMax<1||pMax>10)){toast('El límite debe ser entre 1 y 10, o sin límite.','error');return;}
+  if(supa&&adminSession){
+    try{
+      const r=await supa.rpc('set_max_devices',{p_email:email,p_max:pMax});
+      if(r.error){toast('No se pudo cambiar el límite: '+r.error.message,'error');return;}
+      toast('Límite de dispositivos actualizado para '+email+'.','ok');
+    }catch(e){toast('No se pudo cambiar el límite de dispositivos.','error');return;}
+  }
+  await loadPermisos();
+}
+async function revokeDevice(userId,deviceId){
+  if(!(isOwner||currentAdminRole==='admin')){toast('Solo el creador o un administrador puede liberar dispositivos.','error');return;}
+  if(!userId||!deviceId)return;
+  if(!confirm('¿Liberar este dispositivo? Su sesión se cerrará.'))return;
+  if(supa&&adminSession){
+    try{
+      const r=await supa.rpc('revoke_device',{p_user_id:userId,p_device_id:deviceId});
+      if(r.error){toast('No se pudo liberar: '+r.error.message,'error');return;}
+      toast('Dispositivo liberado.','ok');
+    }catch(e){toast('No se pudo liberar el dispositivo.','error');return;}
+  }
+  await loadPermisos();
+}
+
 /* ============ Permisos del panel (v3.1) ============ */
 let permRows=[], permMode='local', permRpcError='';
 async function ensureOwnerEmail(){
@@ -838,6 +1001,7 @@ async function loadPermisos(){
     isOwner=true; permRpcError='';
   }
   renderPermisos();
+  loadPermDevices();
 }
 function renderPermisos(){
   const note=$('permModeNote');
@@ -857,9 +1021,10 @@ function renderPermisos(){
     const dt=r.created_at?new Date(r.created_at).toLocaleString('es-MX'):'—';
     const isSelf=adminSession&&adminSession.user&&adminSession.user.email&&String(adminSession.user.email).toLowerCase()===em.toLowerCase();
     const dis=!isOwner||!!r.is_owner||isSelf;
-    return '<div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2"><div class="min-w-0"><p class="text-sm font-bold text-slate-900 dark:text-white truncate">'+esc(em)+(r.is_owner?' <span class="text-[10px] font-bold uppercase text-amber-700 dark:text-amber-400">· Creador</span>':'')+'</p><p class="text-xs text-slate-500 dark:text-slate-400">'+(role==='editor'?'Editor':'Administrador')+' · desde '+esc(dt)+(r.granted_by?' · otorgado por '+esc(r.granted_by):'')+'</p></div><button type="button" data-revoke="'+esc(em)+'" class="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-xs font-bold text-red-600 dark:text-red-400" '+(dis?'disabled style="opacity:.45"':'')+'>Quitar</button></div>';
+    return '<div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2"><div class="min-w-0"><p class="text-sm font-bold text-slate-900 dark:text-white truncate">'+esc(em)+(r.is_owner?' <span class="text-[10px] font-bold uppercase text-amber-700 dark:text-amber-400">· Creador</span>':'')+'</p><p class="text-xs text-slate-500 dark:text-slate-400">'+(role==='editor'?'Editor':'Administrador')+' · desde '+esc(dt)+(r.granted_by?' · otorgado por '+esc(r.granted_by):'')+'</p>'+permLimitHtml(r)+'</div><button type="button" data-revoke="'+esc(em)+'" class="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-xs font-bold text-red-600 dark:text-red-400" '+(dis?'disabled style="opacity:.45"':'')+'>Quitar</button></div>';
   }).join('');
   box.querySelectorAll('[data-revoke]').forEach(function(b){b.onclick=function(){revokePerm(b.dataset.revoke);};});
+  box.querySelectorAll('[data-maxdev]').forEach(function(s){s.onchange=function(){setMaxDevices(s.dataset.maxdev,s.value);};});
 }
 async function grantPerm(email,role){
   email=String(email||'').trim().toLowerCase();
@@ -2321,7 +2486,7 @@ function adminTabHtml(tab){
   +'<p id="permModeNote" class="text-xs text-slate-500 dark:text-slate-400 mb-2"></p>'
   +'<p id="permMe" class="text-xs text-slate-700 dark:text-slate-200 mb-3"></p>'
   +'<div id="permRpcWarn" class="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 p-3 text-xs text-slate-700 dark:text-slate-200 mb-3" style="display:none"><b>No se pudieron cargar los permisos desde Supabase.</b><br><span id="permRpcError"></span><br>Ejecuta el archivo <b>supabase-admin.sql actualizado</b> en Supabase &gt; SQL Editor &gt; New query &gt; Run (con tu correo en TU_CORREO_AQUI).<div class="mt-2 flex flex-wrap gap-2"><button id="copyPermSqlBtn" class="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200" type="button">Copiar instrucciones</button><button id="refreshPermBtn" class="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200" type="button">Reintentar</button></div></div>'
-  +'<div id="permList" class="space-y-2"><p class="text-sm text-slate-500 dark:text-slate-400">Cargando permisos…</p></div>'
+  +'<div id="permList" class="space-y-2"><p class="text-sm text-slate-500 dark:text-slate-400">Cargando permisos…</p></div>'+'<div class="mt-5"><h4 class="text-xs font-bold text-slate-900 dark:text-white mb-2">Dispositivos por cuenta</h4>'+'<p class="text-xs text-slate-500 dark:text-slate-400 mb-2">Cada cuenta que no sea de la creadora puede usar como máximo los dispositivos de su límite (por defecto 1). La creadora no tiene límite. El modo local con PIN no tiene límite de dispositivos.</p>'+'<div id="permDevicesWarn" class="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 p-3 text-xs text-slate-700 dark:text-slate-200 mb-2" style="display:none"><b>Las funciones de dispositivos aún no están activas.</b><br>Ejecuta el supabase-admin.sql actualizado en Supabase &gt; SQL Editor &gt; New query &gt; Run.</div>'+'<div id="permDevicesList" class="space-y-2"><p class="text-sm text-slate-500 dark:text-slate-400">Cargando dispositivos…</p></div></div>'
   +'<div id="permGrantForm" class="mt-4 space-y-2.5"><h4 class="text-xs font-bold text-slate-900 dark:text-white">Otorgar permiso</h4><div><label class="'+labelCls+'">Correo del usuario</label><input id="permEmail" type="email" class="'+inputCls+'" placeholder="usuario@ejemplo.com"></div><div><label class="'+labelCls+'">Rol</label><select id="permRole" class="'+inputCls+'"><option value="admin">Administrador (todo el panel)</option><option value="editor">Editor (solo Negocio, Tarifas, Ticket e Historial)</option></select></div><button id="grantPermBtn" class="rounded-xl bg-slate-900 dark:bg-white px-4 py-2.5 text-sm font-bold text-white dark:text-slate-900" type="button">Otorgar permiso</button></div>'
   +'<p class="text-xs text-slate-500 dark:text-slate-400 mt-3">El usuario debe crear antes su cuenta en Supabase &gt; Authentication &gt; Users (o, en modo local, el permiso es solo un registro: el acceso real sigue siendo con el PIN). Solo el creador puede otorgar y quitar permisos; los demás administradores ven esta lista en solo lectura.</p>';
   if(tab==='ticket')return ticketAdminHtml();
@@ -2454,7 +2619,7 @@ function bindAdminTab(tab){
         refreshConnUI(); await syncFromSupabase(); applyConfigToUI();
       } else {$('connStatus').textContent='No se pudo crear el cliente Supabase. Revisa la URL.';}
     };
-    $('disconnectConn').onclick=()=>{localStorage.removeItem(LS_CONN);supa=null;adminSession=null;localAdmin=false;currentAdminRole='admin';isOwner=false;try{localStorage.removeItem(LS_AUTH_CACHE);localStorage.removeItem(LS_LOCAL_ADMIN);}catch(e){}refreshConnUI();toast('Supabase desconectado (solo este navegador).','');};
+    $('disconnectConn').onclick=()=>{stopDeviceHeartbeat();localStorage.removeItem(LS_CONN);supa=null;adminSession=null;localAdmin=false;currentAdminRole='admin';isOwner=false;try{localStorage.removeItem(LS_AUTH_CACHE);localStorage.removeItem(LS_LOCAL_ADMIN);}catch(e){}refreshConnUI();toast('Supabase desconectado (solo este navegador).','');};
     updateSyncInfo();
   }
   if(tab==='seguridad'){
@@ -2569,9 +2734,12 @@ async function tryAdminLogin(){
       if(roleErr){toast('No se pudo verificar tu acceso. Inténtalo de nuevo.','error');return;}
       if(role!=='admin'&&role!=='editor'){await supa.auth.signOut();toast('Esa cuenta no tiene acceso de administrador.','error');return;}
       adminSession=data.session||data; localAdmin=false;
-      authResolved=true; await fetchMyRole(role); saveAuthCache();
+      authResolved=true; await fetchMyRole(role);
+      if(!(await enforceDeviceLimit()))return;
+      saveAuthCache();
       $('loginBox').classList.add('hidden'); $('adminPanel').classList.remove('hidden');
       refreshConnUI(); await syncFromSupabase(); await loadEdgeKeys(); applyConfigToUI(); renderAdminTab('negocio');
+      startDeviceHeartbeat();
       toast('Sesión iniciada como administrador.','ok');
     }finally{loginBtn.disabled=false; loginBtn.textContent='Iniciar sesión';}
   } else {
@@ -2614,14 +2782,15 @@ function setupPasswordToggle(inputId,btnId){
     inp.focus();
   });
 }
-async function logoutAdmin(){
+async function logoutAdmin(quiet){
+  stopDeviceHeartbeat();
   if(supa)try{await supa.auth.signOut();}catch(e){}
   clearEdgeKeys();
   try{localStorage.removeItem(LS_AUTH_CACHE); localStorage.removeItem(LS_LOCAL_ADMIN);}catch(e){}
   cachedAuthEmail=''; cachedAuthAvatar=''; currentAdminRole='admin'; isOwner=false; authResolved=true;
   adminSession=null; localAdmin=false;
   $('adminPanel').classList.add('hidden'); $('loginBox').classList.remove('hidden');
-  refreshConnUI(); toast('Sesión cerrada.','');
+  refreshConnUI(); if(!quiet)toast('Sesión cerrada.','');
 }
 function openAdmin(){
   $('adminModal').classList.add('open');
@@ -2660,10 +2829,11 @@ document.addEventListener('DOMContentLoaded',async()=>{
   paintOptimisticAuth();
   applyConfigToUI();
   initSupabase();
-  if(supa){try{const {data}=await supa.auth.getSession(); if(data&&data.session){const {data:role,error:roleErr}=await supa.rpc('get_my_admin_role'); if(!roleErr&&(role==='admin'||role==='editor')){adminSession=data.session; await fetchMyRole(role); saveAuthCache();}}}catch(e){}}
+  if(supa){try{const {data}=await supa.auth.getSession(); if(data&&data.session){const {data:role,error:roleErr}=await supa.rpc('get_my_admin_role'); if(!roleErr&&(role==='admin'||role==='editor')){adminSession=data.session; await fetchMyRole(role); if(await enforceDeviceLimit())saveAuthCache(); else adminSession=null;}}}catch(e){}}
   authResolved=true;
   refreshConnUI(); renderSocial(); renderFrequent(); renderStops(); renderItinerary(); updateFare(); initMap();
   if(supa){const _applied=await syncFromSupabase(); if(adminSession)await loadEdgeKeys(); if(_applied)applyConfigToUI(); refreshAuthUI();}
+  if(adminSession)startDeviceHeartbeat();
   // Buscadores
   $('destInput').addEventListener('input',debouncedSearchDest);
   $('originInput').addEventListener('input',debouncedSearchOrigin);
