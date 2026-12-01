@@ -63,6 +63,7 @@ v3.5 (2026-12-01): comparación con el tarifario oficial de taxi SEMOV Manzanill
 v3.6 (2026-12-01): límite de dispositivos por cuenta (máximo 1 por defecto; la creadora no tiene límite; el admin designa por cuenta si puede usar más de 1, con revocación en Permisos; el modo local con PIN no tiene límite). Registro del dispositivo al iniciar sesión (correo o Google) y al restaurar sesión; si el límite está lleno se cierra la sesión con aviso y no se abre el panel; si la comprobación falla por red, entra con aviso. Heartbeat cada 5 min: si el admin libera el dispositivo, la sesión se cierra. RPCs nuevas en supabase-admin.sql (paso 8). Tarifas sin cambios: total del ejemplo $35.00.
 v3.7 (2026-12-01): precio competitivo vs tarifario oficial SEMOV: cuando la comparación está activa y la cotización supera la tarifa oficial, aplica un descuento automático para quedar por debajo de ella con el margen configurado (por defecto 5%, 0–20%); el ajuste aparece como línea "Ajuste competitivo vs SEMOV" en el Resumen de tarifa y en el ticket, y la comparación usa el total ajustado. Controles #competitiveVsSemov y #competitiveMarginPct en Admin > Tarifas (deshabilitados si la comparación está apagada). Tarifas sin cambios: total del ejemplo $35.00.
 v3.8 (2026-12-01): BUG real: un punto de origen o destino a pocos metros del límite de su zona devolvía null y la comparación y el descuento competitivo desaparecían en silencio. Ahora semovZoneOfApprox usa la zona más cercana dentro de 1 km (distancia punto-a-segmento al borde exterior, huecos respetados en la contención exacta) y la caja marca "(zona aproximada)"; guarda de competitiveCapInfo coherente con el interruptor (solo ===false apaga); si la comparación está prendida pero no hay tarifa oficial para la ruta, la caja muestra una nota neutra en vez de esconderse. Polígonos y matriz sin cambios. Tarifas sin cambios: total del ejemplo $35.00.
+v3.9 (2026-12-01): BUG real 1: a la creadora le aparecia el aviso de dispositivos en cada inicio de sesion porque enforceDeviceLimit corria antes de loadPermisos (isOwner aun false) y las RPC de dispositivos del paso 8 no existen en su Supabase. Ahora isCreatorAccount() (isOwner, o correo de sesion == config.ownerEmail, o respaldo list_catalog_admins) salta el control y el heartbeat para la creadora; las demas cuentas no cambian. BUG real 2: al usar Mi ubicacion / Ubicacion precisa / clic en mapa / arrastre, los campos mostraban coordenadas. Ahora la direccion temporal es "Buscando direccion..." y reverseGeocode es robusto (TomTom, luego Nominatim, con reintento), devuelve direccion corta ("Calle + numero, Colonia"), descarta respuestas tardias y, si todo falla, queda "Punto en mapa" sin coordenadas. Las coordenadas siguen en la linea GPS de evidencia y en los datos del ticket. Tarifas sin cambios: total del ejemplo $35.00.
 -->
 <head>
 <meta charset="UTF-8">
@@ -466,7 +467,7 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 </aside>
 </div>
 </main>
-<footer class="pb-8 text-center text-xs text-slate-500 dark:text-slate-400"><span id="siteFooterName"></span> · Cotizador de Viajes v3.8 · Los precios se confirman en Admin.</footer>
+<footer class="pb-8 text-center text-xs text-slate-500 dark:text-slate-400"><span id="siteFooterName"></span> · Cotizador de Viajes v3.9 · Los precios se confirman en Admin.</footer>
 <script>
 /* v3.1: pinta el nombre guardado en el pie sin esperar a los scripts grandes. */
 (function(){try{var c=JSON.parse(localStorage.getItem('cotizador.config.v2')||'null');var f=document.getElementById('siteFooterName');if(f&&c&&c.businessName)f.textContent=c.businessName;}catch(e){}})();
@@ -842,6 +843,39 @@ function deviceLabel(){
   }catch(e){return 'Este navegador';}
 }
 let deviceHeartbeatTimer=null;
+/* v3.9: la creadora no tiene limite de dispositivos (v3.6) y no debe
+   ver el aviso de dispositivos aunque las RPC del paso 8 no existan.
+   enforceDeviceLimit corre ANTES de loadPermisos, asi que isOwner aun
+   es false ahi: se confirma por el correo de la sesion contra
+   config.ownerEmail (persistido en localStorage y Supabase) o, como
+   respaldo, por list_catalog_admins. Si nada confirma, sigue el
+   control normal. Cuando se confirma, isOwner=true para que el panel
+   coincida. */
+function creatorSessionEmail(){
+  try{return adminSession&&adminSession.user&&adminSession.user.email?String(adminSession.user.email).toLowerCase():'';}catch(e){return '';}
+}
+function isCreatorAccountSync(){
+  if(isOwner)return true;
+  const oe=String(config.ownerEmail||'').toLowerCase();
+  if(oe&&oe!=='local'){
+    const me=creatorSessionEmail();
+    if(me&&me===oe){isOwner=true;return true;}
+  }
+  return false;
+}
+async function isCreatorAccount(){
+  if(isCreatorAccountSync())return true;
+  if(!supa||!adminSession)return false;
+  try{
+    const r=await supa.rpc('list_catalog_admins');
+    if(!r.error&&Array.isArray(r.data)){
+      const me=creatorSessionEmail();
+      const row=r.data.find(x=>String(x.email||'').toLowerCase()===me);
+      if(row&&row.is_owner){isOwner=true;return true;}
+    }
+  }catch(e){}
+  return false;
+}
 function stopDeviceHeartbeat(){if(deviceHeartbeatTimer){clearInterval(deviceHeartbeatTimer);deviceHeartbeatTimer=null;}}
 async function deviceHeartbeatTick(){
   try{
@@ -858,6 +892,7 @@ async function deviceHeartbeatTick(){
 function startDeviceHeartbeat(){
   stopDeviceHeartbeat();
   if(!supa||!adminSession||localAdmin)return;
+  if(isCreatorAccountSync())return;
   deviceHeartbeatTimer=setInterval(deviceHeartbeatTick,5*60*1000);
 }
 async function registerThisDevice(){
@@ -871,6 +906,7 @@ async function registerThisDevice(){
   }catch(e){return {ok:null,error:e};}
 }
 async function enforceDeviceLimit(){
+  if(await isCreatorAccount())return true;
   const res=await registerThisDevice();
   if(res.ok===false){
     try{await supa.auth.signOut();}catch(e){}
@@ -1441,7 +1477,7 @@ function initMap(){
 }
 function refreshTiles(){if(!map)return;setTiles();}
 function setOrigin(lat,lng,address){
-  originPoint={lat,lng,address:address||('Punto en mapa · '+lat.toFixed(5)+', '+lng.toFixed(5))};
+  originPoint={lat,lng,address:address||'Buscando dirección…'};
   if(map&&window.L){
     if(!originMarker){
       originMarker=L.marker([lat,lng],{draggable:true,icon:markerA(),title:'Origen'}).addTo(map);
@@ -1455,7 +1491,7 @@ function setOrigin(lat,lng,address){
   renderItinerary();
 }
 function setDestination(lat,lng,address){
-  destPoint={lat,lng,address:address||('Punto en mapa · '+lat.toFixed(5)+', '+lng.toFixed(5))};
+  destPoint={lat,lng,address:address||'Buscando dirección…'};
   if(!map)return;
   if(!destMarker){
     destMarker=L.marker([lat,lng],{draggable:true,icon:markerB(),title:'Destino'}).addTo(map);
@@ -1467,13 +1503,75 @@ function setDestination(lat,lng,address){
   map.setView([lat,lng],15);
   renderItinerary();
 }
+/* v3.9: geocodificacion inversa robusta para GPS / clic en mapa /
+   arrastre: TomTom primero (si hay clave), luego Nominatim, y un
+   reintento de Nominatim tras ~600 ms. Devuelve una direccion CORTA
+   ("Calle + numero, Colonia"), nunca coordenadas. Las respuestas
+   tardias se descartan si el punto ya cambio. Si todo falla, la
+   direccion queda en "Punto en mapa" (sin coordenadas) solo cuando el
+   campo aun estaba buscando direccion; las coordenadas siguen en la
+   linea GPS de evidencia y en los datos del ticket. */
+function formatNominatimReverse(d){
+  const a=(d&&d.address)||{};
+  const street=a.road||a.pedestrian||a.cycleway||a.footway||'';
+  const num=a.house_number||'';
+  const colony=a.suburb||a.neighbourhood||a.quarter||'';
+  const place=a.amenity||a.shop||a.office||a.tourism||a.leisure||a.building||'';
+  const name=(d&&d.name&&d.name!==street)?d.name:'';
+  let main='';
+  if(street)main=street+(num?' '+num:'');
+  else if(place)main=place;
+  else if(name)main=name;
+  if(!main)return null;
+  if(colony&&colony!==main)return main+', '+colony;
+  const city=a.city||a.town||a.municipality||'';
+  if(!street&&city&&city!==main)return main+', '+city;
+  return main;
+}
+function formatTomTomReverse(a){
+  const street=a.streetName||'';
+  const num=a.streetNumber||'';
+  const colony=a.municipalitySubdivision||'';
+  let main='';
+  if(street)main=street+(num?' '+num:'');
+  else if(a.freeformAddress)main=a.freeformAddress;
+  if(!main)return null;
+  if(colony&&main.indexOf(colony)<0)return main+', '+colony;
+  return main;
+}
+async function reverseNominatim(lat,lng){
+  const r=await fetch('https://nominatim.openstreetmap.org/reverse?format=json&lat='+lat+'&lon='+lng+'&addressdetails=1',{headers:{Accept:'application/json'}});
+  if(!r.ok)throw new Error('Nominatim');
+  const d=await r.json();
+  return formatNominatimReverse(d);
+}
 async function reverseGeocode(lat,lng,target){
-  try{
-    const r=await fetch('https://nominatim.openstreetmap.org/reverse?format=json&lat='+lat+'&lon='+lng+'&addressdetails=1',{headers:{Accept:'application/json'}});
-    const d=await r.json(); if(!d||!d.display_name)return;
-    if(target==='dest'&&destPoint){destPoint.address=d.display_name;$('destInput').value=d.display_name;const p=parseAddress(d.display_name);if(p.number)$('destNumber').value=p.number;renderItinerary();}
-    if(target==='origin'&&originPoint){originPoint.address=d.display_name;$('originInput').value=d.display_name;renderItinerary();}
-  }catch(e){}
+  const key=(config.cotizador&&config.cotizador.tomtomKey)||'';
+  let addr=null;
+  if(key){
+    try{
+      const r=await fetch('https://api.tomtom.com/search/2/reverseGeocode/'+lat+','+lng+'.json?key='+encodeURIComponent(key)+'&language=es-MX');
+      if(r.ok){const d=await r.json();const a=d&&d.addresses&&d.addresses[0]&&d.addresses[0].address;if(a)addr=formatTomTomReverse(a);}
+    }catch(e){}
+  }
+  if(!addr){try{addr=await reverseNominatim(lat,lng);}catch(e){}}
+  if(!addr){
+    await new Promise(res=>setTimeout(res,600));
+    try{addr=await reverseNominatim(lat,lng);}catch(e){}
+  }
+  const pt=target==='dest'?destPoint:originPoint;
+  if(!pt||Math.abs(pt.lat-lat)>1e-6||Math.abs(pt.lng-lng)>1e-6)return;
+  if(addr){
+    pt.address=addr;
+    if(target==='dest'){$('destInput').value=addr;const p=parseAddress(addr);if(p.number)$('destNumber').value=p.number;}
+    else $('originInput').value=addr;
+    renderItinerary();
+  } else if(pt.address==='Buscando dirección…'){
+    pt.address='Punto en mapa';
+    if(target==='dest')$('destInput').value='Punto en mapa';
+    else $('originInput').value='Punto en mapa';
+    renderItinerary();
+  }
 }
 
 /* ============ Búsqueda de domicilios (# primero, v1.1) ============ */
