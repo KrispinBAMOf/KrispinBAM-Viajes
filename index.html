@@ -63,7 +63,8 @@ v3.5 (2026-12-01): comparación con el tarifario oficial de taxi SEMOV Manzanill
 v3.6 (2026-12-01): límite de dispositivos por cuenta (máximo 1 por defecto; la creadora no tiene límite; el admin designa por cuenta si puede usar más de 1, con revocación en Permisos; el modo local con PIN no tiene límite). Registro del dispositivo al iniciar sesión (correo o Google) y al restaurar sesión; si el límite está lleno se cierra la sesión con aviso y no se abre el panel; si la comprobación falla por red, entra con aviso. Heartbeat cada 5 min: si el admin libera el dispositivo, la sesión se cierra. RPCs nuevas en supabase-admin.sql (paso 8). Tarifas sin cambios: total del ejemplo $35.00.
 v3.7 (2026-12-01): precio competitivo vs tarifario oficial SEMOV: cuando la comparación está activa y la cotización supera la tarifa oficial, aplica un descuento automático para quedar por debajo de ella con el margen configurado (por defecto 5%, 0–20%); el ajuste aparece como línea "Ajuste competitivo vs SEMOV" en el Resumen de tarifa y en el ticket, y la comparación usa el total ajustado. Controles #competitiveVsSemov y #competitiveMarginPct en Admin > Tarifas (deshabilitados si la comparación está apagada). Tarifas sin cambios: total del ejemplo $35.00.
 v3.8 (2026-12-01): BUG real: un punto de origen o destino a pocos metros del límite de su zona devolvía null y la comparación y el descuento competitivo desaparecían en silencio. Ahora semovZoneOfApprox usa la zona más cercana dentro de 1 km (distancia punto-a-segmento al borde exterior, huecos respetados en la contención exacta) y la caja marca "(zona aproximada)"; guarda de competitiveCapInfo coherente con el interruptor (solo ===false apaga); si la comparación está prendida pero no hay tarifa oficial para la ruta, la caja muestra una nota neutra en vez de esconderse. Polígonos y matriz sin cambios. Tarifas sin cambios: total del ejemplo $35.00.
-v3.9 (2026-12-01): BUG real 1: a la creadora le aparecia el aviso de dispositivos en cada inicio de sesion porque enforceDeviceLimit corria antes de loadPermisos (isOwner aun false) y las RPC de dispositivos del paso 8 no existen en su Supabase. Ahora isCreatorAccount() (isOwner, o correo de sesion == config.ownerEmail, o respaldo list_catalog_admins) salta el control y el heartbeat para la creadora; las demas cuentas no cambian. BUG real 2: al usar Mi ubicacion / Ubicacion precisa / clic en mapa / arrastre, los campos mostraban coordenadas. Ahora la direccion temporal es "Buscando direccion..." y reverseGeocode es robusto (TomTom, luego Nominatim, con reintento), devuelve direccion corta ("Calle + numero, Colonia"), descarta respuestas tardias y, si todo falla, queda "Punto en mapa" sin coordenadas. Las coordenadas siguen en la linea GPS de evidencia y en los datos del ticket. Tarifas sin cambios: total del ejemplo $35.00.
+v3.9 (2026-12-01): BUG real 1: a la creadora le aparecia el aviso de dispositivos en cada inicio de sesion porque enforceDeviceLimit corria antes de loadPermisos (isOwner aun false) y las RPC de dispositivos del paso 8 no existen en su Supabase. Ahora isCreatorAccount() (isOwner, o correo de sesion == config.ownerEmail, o respaldo list_catalog_admins) salta el control y el heartbeat para la creadora; las demas cuentas no cambian. BUG real 2: al usar Mi ubicacion / Ubicacion precisa / clic en mapa / arrastre, los campos mostraban coordenadas. Ahora la direccion temporal es "Buscando direccion..." y reverseGeocode es robusto (TomTom, luego Nominatim, con reintento), devuelve direccion corta ("Calle + numero, Colonia"), descarta respuestas tardias y, si todo falla, queda "Punto en mapa" sin coordenadas. las coordenadas siguen en la linea GPS de evidencia y en los datos del ticket. Tarifas sin cambios: total del ejemplo $35.00.
+v3.10 (2026-12-01): BUG real: al usar Mi ubicacion el campo quedaba en "Punto en mapa" porque la cadena TomTom+Nominatim fallaba en el navegador de Anahi y Nominatim a veces solo devuelve la colonia, sin calle (su punto de Tapo Ventanas). Ahora cada intento de geocodificacion inversa tiene tiempo limite de ~6 s (AbortController + carrera) para que una peticion colgada no bloquee la cadena, y se anade Photon reverse a la cadena (TomTom -> Nominatim -> Photon -> reintento Nominatim y luego Photon tras ~600 ms): Photon devuelve la calle mas cercana incluso donde Nominatim solo da la colonia (ej. su punto: "Avenida Teniente Azueta, Tapo Ventanas"). Si la calle no tiene numero se muestra igual "Calle, Colonia". El resultado de Nominatim sin calle se guarda como debil y solo se usa si ningun proveedor da calle. Todo lo demas de la v3.9 se conserva: "Buscando direccion…", proteccion contra respuestas tardias y "Punto en mapa" solo como ultimo recurso. Tarifas sin cambios: total del ejemplo $35.00.
 -->
 <head>
 <meta charset="UTF-8">
@@ -467,7 +468,7 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 </aside>
 </div>
 </main>
-<footer class="pb-8 text-center text-xs text-slate-500 dark:text-slate-400"><span id="siteFooterName"></span> · Cotizador de Viajes v3.9 · Los precios se confirman en Admin.</footer>
+<footer class="pb-8 text-center text-xs text-slate-500 dark:text-slate-400"><span id="siteFooterName"></span> · Cotizador de Viajes v3.10 · Los precios se confirman en Admin.</footer>
 <script>
 /* v3.1: pinta el nombre guardado en el pie sin esperar a los scripts grandes. */
 (function(){try{var c=JSON.parse(localStorage.getItem('cotizador.config.v2')||'null');var f=document.getElementById('siteFooterName');if(f&&c&&c.businessName)f.textContent=c.businessName;}catch(e){}})();
@@ -1503,14 +1504,29 @@ function setDestination(lat,lng,address){
   map.setView([lat,lng],15);
   renderItinerary();
 }
-/* v3.9: geocodificacion inversa robusta para GPS / clic en mapa /
-   arrastre: TomTom primero (si hay clave), luego Nominatim, y un
-   reintento de Nominatim tras ~600 ms. Devuelve una direccion CORTA
-   ("Calle + numero, Colonia"), nunca coordenadas. Las respuestas
-   tardias se descartan si el punto ya cambio. Si todo falla, la
-   direccion queda en "Punto en mapa" (sin coordenadas) solo cuando el
-   campo aun estaba buscando direccion; las coordenadas siguen en la
-   linea GPS de evidencia y en los datos del ticket. */
+/* v3.10: geocodificacion inversa robusta para GPS / clic en mapa /
+   arrastre: TomTom primero (si hay clave), luego Nominatim, luego
+   Photon reverse, y un reintento (Nominatim y luego Photon) tras
+   ~600 ms. Cada intento tiene un tiempo limite de ~6 s
+   (AbortController + carrera con setTimeout): una peticion colgada
+   nunca bloquea la cadena. Devuelve una direccion CORTA ("Calle +
+   numero, Colonia"), nunca coordenadas. Nominatim a veces solo da la
+   colonia (sin calle): ese resultado se guarda como debil y solo se
+   usa si ningun proveedor da calle (Photon suele dar la calle mas
+   cercana incluso ahi). Si la calle no tiene numero se muestra igual
+   "Calle, Colonia". Las respuestas tardias se descartan si el punto
+   ya cambio. Si todo falla, la direccion queda en "Punto en mapa"
+   (sin coordenadas) solo cuando el campo aun estaba buscando
+   direccion; las coordenadas siguen en la linea GPS de evidencia y
+   en los datos del ticket. */
+let REVERSE_TIMEOUT_MS=6000;
+async function fetchJsonTimeout(url,opts,ms){
+  const ctl=new AbortController();
+  let to=null;
+  const timeout=new Promise((_,rej)=>{to=setTimeout(()=>{try{ctl.abort();}catch(e){}rej(new Error('timeout'));},ms||REVERSE_TIMEOUT_MS);});
+  const p=fetch(url,Object.assign({},opts||{},{signal:ctl.signal})).then(async r=>{if(!r.ok)throw new Error('HTTP '+r.status);return await r.json();});
+  try{return await Promise.race([p,timeout]);}finally{clearTimeout(to);}
+}
 function formatNominatimReverse(d){
   const a=(d&&d.address)||{};
   const street=a.road||a.pedestrian||a.cycleway||a.footway||'';
@@ -1539,26 +1555,67 @@ function formatTomTomReverse(a){
   if(colony&&main.indexOf(colony)<0)return main+', '+colony;
   return main;
 }
+/* v3.10: Photon reverse (https://photon.komoot.io/reverse) devuelve la
+   calle mas cercana incluso donde Nominatim solo da la colonia.
+   properties: type "street" -> name es la calle; "house" o con street
+   -> street (+ housenumber), y si name es distinto de la calle se
+   antepone el nombre del lugar; si solo hay name/district/city se
+   usa eso. */
+function formatPhotonReverse(p){
+  if(!p)return null;
+  const street=p.street||'';
+  const num=p.housenumber||'';
+  const colony=p.district||'';
+  const city=p.city||p.county||'';
+  let main='';
+  if(p.type==='street'&&p.name){main=p.name+(num?' '+num:'');}
+  else if(street){
+    main=street+(num?' '+num:'');
+    if(p.name&&p.name!==street)main=p.name+', '+main;
+  }
+  else if(p.name){main=p.name;}
+  if(!main)return null;
+  if(colony&&main.indexOf(colony)<0)return main+', '+colony;
+  if(!colony&&city&&main.indexOf(city)<0)return main+', '+city;
+  return main;
+}
 async function reverseNominatim(lat,lng){
-  const r=await fetch('https://nominatim.openstreetmap.org/reverse?format=json&lat='+lat+'&lon='+lng+'&addressdetails=1',{headers:{Accept:'application/json'}});
-  if(!r.ok)throw new Error('Nominatim');
-  const d=await r.json();
-  return formatNominatimReverse(d);
+  const d=await fetchJsonTimeout('https://nominatim.openstreetmap.org/reverse?format=json&lat='+lat+'&lon='+lng+'&addressdetails=1',{headers:{Accept:'application/json'}});
+  const a=(d&&d.address)||{};
+  const hasStreet=!!(a.road||a.pedestrian||a.cycleway||a.footway);
+  return {addr:formatNominatimReverse(d),hasStreet:hasStreet};
+}
+async function reversePhoton(lat,lng){
+  const d=await fetchJsonTimeout('https://photon.komoot.io/reverse?lon='+lng+'&lat='+lat);
+  const feats=(d&&d.features)||[];
+  for(const f of feats){const s=formatPhotonReverse(f&&f.properties);if(s)return s;}
+  return null;
 }
 async function reverseGeocode(lat,lng,target){
   const key=(config.cotizador&&config.cotizador.tomtomKey)||'';
-  let addr=null;
+  let addr=null, weak=null;
+  const noteWeak=s=>{if(s&&!weak)weak=s;};
+  const tryNominatim=async()=>{
+    try{
+      const r=await reverseNominatim(lat,lng);
+      if(r&&r.addr){if(r.hasStreet)return r.addr;noteWeak(r.addr);}
+    }catch(e){}
+    return null;
+  };
   if(key){
     try{
-      const r=await fetch('https://api.tomtom.com/search/2/reverseGeocode/'+lat+','+lng+'.json?key='+encodeURIComponent(key)+'&language=es-MX');
-      if(r.ok){const d=await r.json();const a=d&&d.addresses&&d.addresses[0]&&d.addresses[0].address;if(a)addr=formatTomTomReverse(a);}
+      const d=await fetchJsonTimeout('https://api.tomtom.com/search/2/reverseGeocode/'+lat+','+lng+'.json?key='+encodeURIComponent(key)+'&language=es-MX');
+      const a=d&&d.addresses&&d.addresses[0]&&d.addresses[0].address;if(a)addr=formatTomTomReverse(a);
     }catch(e){}
   }
-  if(!addr){try{addr=await reverseNominatim(lat,lng);}catch(e){}}
+  if(!addr)addr=await tryNominatim();
+  if(!addr){try{addr=await reversePhoton(lat,lng);}catch(e){}}
   if(!addr){
     await new Promise(res=>setTimeout(res,600));
-    try{addr=await reverseNominatim(lat,lng);}catch(e){}
+    addr=await tryNominatim();
+    if(!addr){try{addr=await reversePhoton(lat,lng);}catch(e){}}
   }
+  if(!addr)addr=weak;
   const pt=target==='dest'?destPoint:originPoint;
   if(!pt||Math.abs(pt.lat-lat)>1e-6||Math.abs(pt.lng-lng)>1e-6)return;
   if(addr){
