@@ -64,6 +64,7 @@ v3.6 (2026-12-01): límite de dispositivos por cuenta (máximo 1 por defecto; la
 v3.7 (2026-12-01): precio competitivo vs tarifario oficial SEMOV: cuando la comparación está activa y la cotización supera la tarifa oficial, aplica un descuento automático para quedar por debajo de ella con el margen configurado (por defecto 5%, 0–20%); el ajuste aparece como línea "Ajuste competitivo vs SEMOV" en el Resumen de tarifa y en el ticket, y la comparación usa el total ajustado. Controles #competitiveVsSemov y #competitiveMarginPct en Admin > Tarifas (deshabilitados si la comparación está apagada). Tarifas sin cambios: total del ejemplo $35.00.
 v3.8 (2026-12-01): BUG real: un punto de origen o destino a pocos metros del límite de su zona devolvía null y la comparación y el descuento competitivo desaparecían en silencio. Ahora semovZoneOfApprox usa la zona más cercana dentro de 1 km (distancia punto-a-segmento al borde exterior, huecos respetados en la contención exacta) y la caja marca "(zona aproximada)"; guarda de competitiveCapInfo coherente con el interruptor (solo ===false apaga); si la comparación está prendida pero no hay tarifa oficial para la ruta, la caja muestra una nota neutra en vez de esconderse. Polígonos y matriz sin cambios. Tarifas sin cambios: total del ejemplo $35.00.
 v3.9 (2026-12-01): BUG real 1: a la creadora le aparecia el aviso de dispositivos en cada inicio de sesion porque enforceDeviceLimit corria antes de loadPermisos (isOwner aun false) y las RPC de dispositivos del paso 8 no existen en su Supabase. Ahora isCreatorAccount() (isOwner, o correo de sesion == config.ownerEmail, o respaldo list_catalog_admins) salta el control y el heartbeat para la creadora; las demas cuentas no cambian. BUG real 2: al usar Mi ubicacion / Ubicacion precisa / clic en mapa / arrastre, los campos mostraban coordenadas. Ahora la direccion temporal es "Buscando direccion..." y reverseGeocode es robusto (TomTom, luego Nominatim, con reintento), devuelve direccion corta ("Calle + numero, Colonia"), descarta respuestas tardias y, si todo falla, queda "Punto en mapa" sin coordenadas. las coordenadas siguen en la linea GPS de evidencia y en los datos del ticket. Tarifas sin cambios: total del ejemplo $35.00.
+v4.3 (2026-12-01): enlaces cortos MUCHO más rápidos: los tres intentos (Jina, AllOrigins, directo) corren en paralelo y gana el primero con coordenadas (antes en cadena, hasta 22 s o más); cada intento con 8 s de límite y caché local (cotizador.linkCache.v2, 50 entradas, 30 días) para enlaces repetidos. Rutas alternativas sin repetir: se descartan las casi idénticas (muestra de 12 puntos, < 60 m de media y < 3% de distancia y < 10% de tiempo) y se muestran 1, 2 o 3 tarjetas según existan, con la selección reindexada. En la generación de rutas ya no se menciona a TomTom en ningún texto visible: la fuente se muestra como "En vivo", "Estándar" o "Estimada" (Admin > Mapas y claves sigue diciendo TomTom, ahí es necesario). Tarifas sin cambios: total del ejemplo $35.00.
 v4.2 (2026-12-01): la pestana del navegador muestra solo el nombre del negocio ("Te llevo Manzanillo", sin "Cotiza tu viaje —"; si se cambia en Admin > Negocio, la pestana se actualiza con el nuevo nombre). En el ticket, casilla "Incluir comparación SEMOV (tarifa oficial vs tu precio)", apagada por defecto y solo visible si hay tarifa oficial para la ruta: anade el bloque de comparación (tarifa oficial, tu precio, ahorro) a la vista previa, al JPEG y al PDF, con el total ajustado igual que la caja del Resumen; la línea "Ajuste competitivo vs SEMOV" del desglose no cambia. El navbar sigue el color primario del tema (variables --nav-bg/--nav-fg por luminancia, primario oscurecido en modo oscuro) y el texto, la pildora, el logo y los botones del encabezado usan el color de contraste. Tarifas sin cambios: total del ejemplo $35.00.
 v4.1 (2026-12-01): la cotización sobrevive al recargar (localStorage cotizador.quote.v2: origen/destino, vehículo, ida y vuelta, km/min, alternativas, ruta elegida y cotización completa; al cargar se restaura todo y se refresca la ruta en segundo plano, y si el refresco falla se quedan los valores guardados; Restablecer borra el estado). Resumen de tarifa en $0.00 hasta que haya datos (la matemática no cambia: computePricing(0.5,4) sigue dando $35.00). "Total a pagar" con icono de billete en vez de la palomita. Permisos: lista cacheada (cotizador.permCache.v2) que se pinta al instante con nota "Actualizando…" mientras se revalida, esqueleto si no hay caché, y la carga se adelanta al abrir el panel sin duplicar llamadas; si el RPC falla se queda la lista cacheada. Optimizaciones: el resumen no se repinta si nada cambió; la "✕" de quitar parada ahora es SVG. Tarifas, comparación SEMOV, IA y todo lo demás sin cambios.
 v4.0 (2026-12-01): Asistente IA con Gemini, SOLO para admin/editor (la pagina publica nunca llama a Gemini). Nueva pestana Admin "Asistente IA": interruptor, clave Gemini (se guarda en Supabase data.cotizador y en localStorage como la de TomTom, nunca en el archivo), modelo editable (por defecto gemini-2.5-flash) y boton "Probar conexion". Resumen del historial (ultimas 50 cotizaciones, solo datos del viaje, sin nombre ni telefono). Lugares aprendidos: se guardan al generar un ticket y el interprete de destino con IA los reconoce (confianza >= 0.8 usa sus coordenadas). "Interpretar destino" primero intenta con Gemini (JSON calle/numero/colonia/referencias/lugarAprendido/confianza) y si falla usa las reglas actuales. En el modal del ticket, boton "Redactar mensaje con IA" (solo admin) con marcador {nombre} reemplazado localmente y botones Copiar / Abrir en WhatsApp (wa.me con el telefono del formulario). Llamadas POST a generativelanguage.googleapis.com con x-goog-api-key, temperature 0.2 y timeout 25 s. Tarifas sin cambios: total del ejemplo $35.00.
@@ -365,7 +366,7 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 <div class="px-1 pb-1.5"><label for="routeTypeSel" class="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">Tipo de ruta</label><select id="routeTypeSel" class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-2 py-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100"><option value="fastest">Más rápida</option><option value="shortest">Más corta</option></select></div>
 <label class="flex items-center gap-2 px-1 py-1 text-xs font-semibold text-slate-700 dark:text-slate-200"><input id="avoidTollsChk" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-800"> Evitar peajes</label>
 <label class="flex items-center gap-2 px-1 py-1 text-xs font-semibold text-slate-700 dark:text-slate-200"><input id="avoidMotorwaysChk" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-800"> Evitar autopistas</label>
-<p class="px-1 pb-1 text-[11px] text-slate-500 dark:text-slate-400">Se aplican con TomTom; el respaldo OSRM no las aplica.</p>
+<p class="px-1 pb-1 text-[11px] text-slate-500 dark:text-slate-400">Se aplican con el cálculo de ruta en vivo; el respaldo no las aplica.</p>
 </div>
 <div class="border-t border-slate-100 dark:border-slate-800 px-2 py-2">
 <button id="preciseBtn" type="button" class="flex w-full items-center justify-center gap-1.5 rounded-lg bg-slate-900 dark:bg-white px-3 py-2 text-xs font-bold text-white dark:text-slate-900">Ubicación precisa</button>
@@ -493,7 +494,7 @@ input[type=number]::-webkit-inner-spin-button{opacity:1}
 </aside>
 </div>
 </main>
-<footer class="pb-8 text-center text-xs text-slate-500 dark:text-slate-400"><span id="siteFooterName"></span> · Cotizador de Viajes v4.2 · Los precios se confirman en Admin.</footer>
+<footer class="pb-8 text-center text-xs text-slate-500 dark:text-slate-400"><span id="siteFooterName"></span> · Cotizador de Viajes v4.3 · Los precios se confirman en Admin.</footer>
 <script>
 /* v3.1: pinta el nombre guardado en el pie sin esperar a los scripts grandes. */
 (function(){try{var c=JSON.parse(localStorage.getItem('cotizador.config.v2')||'null');var f=document.getElementById('siteFooterName');if(f&&c&&c.businessName)f.textContent=c.businessName;}catch(e){}})();
@@ -587,7 +588,7 @@ const DEFAULTS={
   ownerEmail:'', adminUsers:[],
   ai:{enabled:true,model:'gemini-2.5-flash'}
 };
-const LS_CFG='cotizador.config.v2', LS_CONN='cotizador.siteConnection', LS_HIST='cotizador.history.v2', LS_PIN='cotizador.localPin.v2', LS_THEME='cotizador.theme.v2', LS_FREQ='cotizador.frequent.v2', LS_AVATAR='cotizador.adminAvatar.v2', LS_AUTH_CACHE='cotizador.authCache.v2', LS_LOCAL_ADMIN='cotizador.localAdmin.v2', LS_LEARNED='cotizador.learned.v2', LS_QUOTE='cotizador.quote.v2', LS_PERM='cotizador.permCache.v2';
+const LS_CFG='cotizador.config.v2', LS_CONN='cotizador.siteConnection', LS_HIST='cotizador.history.v2', LS_PIN='cotizador.localPin.v2', LS_THEME='cotizador.theme.v2', LS_FREQ='cotizador.frequent.v2', LS_AVATAR='cotizador.adminAvatar.v2', LS_AUTH_CACHE='cotizador.authCache.v2', LS_LOCAL_ADMIN='cotizador.localAdmin.v2', LS_LEARNED='cotizador.learned.v2', LS_QUOTE='cotizador.quote.v2', LS_PERM='cotizador.permCache.v2', LS_LINK='cotizador.linkCache.v2';
 function loadLocal(){try{const c=JSON.parse(localStorage.getItem(LS_CFG)||'null');return c||null;}catch(e){return null;}}
 function deepMerge(base,over){const out=JSON.parse(JSON.stringify(base));if(!over)return out;for(const k of Object.keys(over)){if(over[k]&&typeof over[k]==='object'&&!Array.isArray(over[k])&&out[k]&&typeof out[k]==='object')Object.assign(out[k],over[k]);else out[k]=over[k];}return out;}
 let config=deepMerge(DEFAULTS,loadLocal());
@@ -1513,52 +1514,112 @@ function _finalUrlFromText(text){
   const m=String(text||'').match(/Final URL:\s*(\S+)/i);
   return m?m[1].trim():null;
 }
-async function _fetchText(url, ms){
+async function _fetchText(url, ms, extSignal){
   const ctl=new AbortController();
   const to=setTimeout(()=>ctl.abort(), ms);
+  const onExt=function(){ctl.abort();};
+  if(extSignal){if(extSignal.aborted)ctl.abort();else extSignal.addEventListener('abort',onExt,{once:true});}
   try{
     const r=await fetch(url, {signal:ctl.signal});
     if(!r.ok) throw new Error('HTTP '+r.status);
     return await r.text();
-  } finally { clearTimeout(to); }
+  } finally { clearTimeout(to); if(extSignal)extSignal.removeEventListener('abort',onExt); }
 }
 /* Global y testeable: window.resolveShortLink(url) ->
    {type:'coords',lat,lng,source} | {type:'address',address,source} | {error}. */
-async function resolveShortLink(raw){
+/* ============ Caché de enlaces resueltos (v4.3) ============
+   Un enlace repetido se resuelve sin red: la clave es la URL sin
+   parámetros de seguimiento (utm_*, fbclid, gclid...); se guardan
+   como mucho 50 entradas, las más recientes, con TTL de 30 días. */
+const LINK_CACHE_TTL_MS=30*24*60*60*1000, LINK_CACHE_MAX=50;
+function linkCacheKey(raw){
   const clean=String(raw||'').trim();
-  const normFinal=u=>String(u||'').replace(/,\+-/g, ',-').replace(/,\+/g, ','); /* ",+-104" -> ",-104": el primer reemplazo CONSERVA el signo menos; ",+104" -> ",104". */
-  /* 1) Jina Reader (principal): CORS abierto, sin clave. */
   try{
-    const txt=await _fetchText('https://r.jina.ai/'+clean, 12000);
-    const fu=_finalUrlFromText(txt);
-    if(fu){const r=parseMapUrl(normFinal(fu)); if(!r.error&&!r.short) return r;}
-    const c=_coordsFromText(txt);
-    if(c) return c;
+    const u=new URL(/^https?:\/\//i.test(clean)?clean:'https://x/'+clean);
+    ['utm_source','utm_medium','utm_campaign','utm_term','utm_content','fbclid','gclid','gclsrc','si','igshid','mc_cid','mc_eid'].forEach(function(k){u.searchParams.delete(k);});
+    return u.toString();
+  }catch(e){return clean;}
+}
+function linkCacheRead(){
+  try{const o=JSON.parse(localStorage.getItem(LS_LINK)||'{}'); return (o&&typeof o==='object')?o:{};}catch(e){return {};}
+}
+function linkCacheGet(raw){
+  const o=linkCacheRead(); const e=o[linkCacheKey(raw)];
+  if(!e||typeof e.lat!=='number'||typeof e.lng!=='number')return null;
+  if(!e.ts||Date.now()-e.ts>LINK_CACHE_TTL_MS)return null;
+  return {type:'coords', lat:e.lat, lng:e.lng, source:e.source||'google'};
+}
+function linkCachePut(raw,res){
+  if(!res||res.type!=='coords'||typeof res.lat!=='number'||typeof res.lng!=='number')return;
+  try{
+    const o=linkCacheRead();
+    o[linkCacheKey(raw)]={lat:res.lat,lng:res.lng,source:res.source||'google',ts:Date.now()};
+    const keys=Object.keys(o).sort(function(a,b){return (o[a].ts||0)-(o[b].ts||0);});
+    while(keys.length>LINK_CACHE_MAX)delete o[keys.shift()];
+    localStorage.setItem(LS_LINK,JSON.stringify(o));
   }catch(e){}
-  /* 2) AllOrigins raw (respaldo): del HTML saca la canónica/og:url
-     o las coordenadas con los mismos patrones. */
+}
+/* Intentos de resolución en paralelo (v4.3): cada uno resuelve con el
+   primer resultado válido o rechaza; el timeout propio es 8 s. Los
+   parsers son los mismos de siempre (parseMapUrl, _coordsFromText,
+   _finalUrlFromText); solo cambia la espera, no el resultado. */
+async function _tryJina(clean,normFinal,signal){
+  const txt=await _fetchText('https://r.jina.ai/'+clean, 8000, signal);
+  const fu=_finalUrlFromText(txt);
+  if(fu){const r=parseMapUrl(normFinal(fu)); if(!r.error&&!r.short)return r;}
+  const c=_coordsFromText(txt);
+  if(c)return c;
+  throw new Error('Jina sin coordenadas');
+}
+async function _tryAllOrigins(clean,normFinal,signal){
+  const html=await _fetchText('https://api.allorigins.win/raw?url='+encodeURIComponent(clean), 8000, signal);
+  const m=html.match(/<link[^>]*rel=["']canonical["'][^>]*href=["']([^"']+)["']/i)
+    ||html.match(/<meta[^>]*property=["']og:url["'][^>]*content=["']([^"']+)["']/i)
+    ||html.match(/<meta[^>]*content=["']([^"']+)["'][^>]*property=["']og:url["']/i);
+  if(m&&m[1]){const r=parseMapUrl(normFinal(m[1])); if(!r.error&&!r.short)return r;}
+  const c=_coordsFromText(html);
+  if(c)return c;
+  throw new Error('AllOrigins sin coordenadas');
+}
+async function _tryDirect(clean,normFinal,signal){
+  const ctl=new AbortController();
+  const to=setTimeout(()=>ctl.abort(), 8000);
+  const onExt=function(){ctl.abort();};
+  if(signal){if(signal.aborted)ctl.abort();else signal.addEventListener('abort',onExt,{once:true});}
   try{
-    const html=await _fetchText('https://api.allorigins.win/raw?url='+encodeURIComponent(clean), 10000);
-    const m=html.match(/<link[^>]*rel=["']canonical["'][^>]*href=["']([^"']+)["']/i)
-      ||html.match(/<meta[^>]*property=["']og:url["'][^>]*content=["']([^"']+)["']/i)
-      ||html.match(/<meta[^>]*content=["']([^"']+)["'][^>]*property=["']og:url["']/i);
-    if(m&&m[1]){const r=parseMapUrl(normFinal(m[1])); if(!r.error&&!r.short) return r;}
-    const c=_coordsFromText(html);
-    if(c) return c;
-  }catch(e){}
-  /* 3) Fetch directo (último recurso, por si el navegador lo permite). */
-  try{
-    const r=await fetch(clean, {redirect:'follow'});
+    const r=await fetch(clean, {redirect:'follow', signal:ctl.signal});
     const finalUrl=r.url||clean;
     if(finalUrl&&finalUrl!==clean){
       const p=parseMapUrl(normFinal(finalUrl));
-      if(!p.error&&!p.short) return p;
+      if(!p.error&&!p.short)return p;
     }
-  }catch(e){}
-  const apple=/apple/i.test(clean);
-  return {error: apple
-    ? 'No se pudo resolver el enlace corto. Ábrelo en Apple Maps y copia la dirección larga, o pega las coordenadas (ej. 19.087439, -104.295746).'
-    : 'No se pudo resolver el enlace corto. Ábrelo en Google Maps y copia la dirección larga, o pega las coordenadas (ej. 19.080817, -104.285551).'};
+    throw new Error('directo sin redirección útil');
+  } finally { clearTimeout(to); if(signal)signal.removeEventListener('abort',onExt); }
+}
+async function resolveShortLink(raw){
+  const clean=String(raw||'').trim();
+  /* v4.3: primero la caché local; un enlace repetido no toca la red. */
+  const cached=linkCacheGet(clean);
+  if(cached)return cached;
+  const normFinal=u=>String(u||'').replace(/,\+-/g, ',-').replace(/,\+/g, ','); /* ",+-104" -> ",-104": el primer reemplazo CONSERVA el signo menos; ",+104" -> ",104". */
+  const ctl=new AbortController(); /* cancela los intentos que sigan en curso cuando uno acierta */
+  try{
+    /* v4.3: los tres intentos EN PARALELO; gana el primero con resultado
+       válido (antes iban en cadena: 12 s + 10 s + sin límite). */
+    const res=await Promise.any([
+      _tryJina(clean,normFinal,ctl.signal),
+      _tryAllOrigins(clean,normFinal,ctl.signal),
+      _tryDirect(clean,normFinal,ctl.signal)
+    ]);
+    ctl.abort();
+    linkCachePut(clean,res);
+    return res;
+  }catch(e){
+    const apple=/apple/i.test(clean);
+    return {error: apple
+      ? 'No se pudo resolver el enlace corto. Ábrelo en Apple Maps y copia la dirección larga, o pega las coordenadas (ej. 19.087439, -104.295746).'
+      : 'No se pudo resolver el enlace corto. Ábrelo en Google Maps y copia la dirección larga, o pega las coordenadas (ej. 19.080817, -104.285551).'};
+  }
 }
 window.resolveShortLink=resolveShortLink;
 function showMapLinkHint(raw, source){
@@ -2153,6 +2214,48 @@ function renderItinerary(){
 
 /* ============ Ruta: TomTom -> OSRM -> haversine×1.3 ============ */
 function waypoints(){return [originPoint].concat(stops.filter(s=>s.lat!=null)).concat(destPoint?[destPoint]:[]);}
+/* ============ Deduplicación de rutas alternativas (v4.3) ============
+   TomTom/OSRM a veces devuelven 2-3 "alternativas" casi idénticas
+   (misma calle, desvío mínimo). Dos rutas son la misma si, en una
+   muestra de 12 puntos equidistantes de la polilínea, la distancia
+   media entre puntos es < 60 m Y la distancia difiere < 3% Y el
+   tiempo < 10%: se conserva la primera y se descarta la otra.
+   Quedan 1, 2 o 3 tarjetas distintas, nunca repetidas. */
+function _routeSamplePoints(geo,n){
+  const c=(geo&&geo.coordinates)||[];
+  if(!c.length)return [];
+  const pts=[];
+  for(let i=0;i<n;i++){pts.push(c[Math.min(c.length-1,Math.round(i*(c.length-1)/(n-1)))]);}
+  return pts;
+}
+function _routesSame(a,b){
+  if(!a||!b||!a.geo||!b.geo)return false;
+  const pa=_routeSamplePoints(a.geo,12), pb=_routeSamplePoints(b.geo,12);
+  if(pa.length<2||pb.length<2)return false;
+  let sum=0;
+  for(let i=0;i<12;i++){sum+=haversine(pa[i][1],pa[i][0],pb[i][1],pb[i][0]);}
+  const mean=sum/12;
+  const kmDiff=Math.abs(a.km-b.km)/Math.max(a.km,b.km,0.001);
+  const minDiff=Math.abs(a.min-b.min)/Math.max(a.min,b.min,0.001);
+  return mean<0.06&&kmDiff<0.03&&minDiff<0.10;
+}
+function dedupRouteAlternatives(alts){
+  const out=[];
+  (alts||[]).forEach(function(a){
+    if(!a||!a.geo)return;
+    for(let i=0;i<out.length;i++){if(_routesSame(out[i],a))return;}
+    out.push(a);
+  });
+  return out.length?out:(alts||[]).slice();
+}
+window.dedupRouteAlternatives=dedupRouteAlternatives;
+/* Etiquetas neutras de la fuente de ruta (v4.3): en la generación de
+   rutas no se menciona al proveedor. También normaliza etiquetas
+   viejas guardadas en cotizaciones o en el historial. */
+function routeSourceLabel(s){
+  return s==='TomTom'?'En vivo':s==='OSRM'?'Estándar':s==='Estimada (línea recta)'?'Estimada':(s||'—');
+}
+window.routeSourceLabel=routeSourceLabel;
 async function computeRoute(){
   if(!originPoint||!destPoint)return;
   const pts=waypoints();
@@ -2169,9 +2272,10 @@ async function computeRoute(){
         if(routes.length){
           routeAlternatives=routes.map(rt=>{const coords=[]; (rt.legs||[]).forEach(l=>(l.points||[]).forEach(p=>coords.push([p.longitude,p.latitude])));
             const tt=rt.summary.travelTimeInSeconds||0, nt=rt.summary.noTrafficTravelTimeInSeconds||tt;
-            return {geo:{type:'LineString',coordinates:coords},km:rt.summary.lengthInMeters/1000,min:tt/60,source:'TomTom',eta:new Date(Date.now()+tt*1000),delayMin:Math.max(0,Math.round((tt-nt)/60))};});
+            return {geo:{type:'LineString',coordinates:coords},km:rt.summary.lengthInMeters/1000,min:tt/60,source:'En vivo',eta:new Date(Date.now()+tt*1000),delayMin:Math.max(0,Math.round((tt-nt)/60))};});
           /* v3.0: el tráfico sigue contando para la llegada (travelTimeInSeconds,
              con tráfico) y se guarda en la cotización, pero no se muestra. */
+          routeAlternatives=dedupRouteAlternatives(routeAlternatives); /* v4.3 */
           trafficLive=true; trafficDelayMin=routeAlternatives[0].delayMin; routeEta=routeAlternatives[0].eta;
           applySelectedRoute(); return;}}
       trafficLive=false; trafficDelayMin=0;
@@ -2182,12 +2286,13 @@ async function computeRoute(){
     const u='https://router.project-osrm.org/route/v1/driving/'+coordsStr+'?overview=full&geometries=geojson&alternatives=true';
     const r=await fetch(u); if(!r.ok)throw new Error('OSRM');
     const d=await r.json(); if(!d.routes||!d.routes.length)throw new Error('OSRM');
-    routeAlternatives=d.routes.slice(0,3).map(rt=>({geo:rt.geometry,km:rt.distance/1000,min:rt.duration/60,source:'OSRM',eta:new Date(Date.now()+rt.duration*1000),delayMin:0}));
+    routeAlternatives=d.routes.slice(0,3).map(rt=>({geo:rt.geometry,km:rt.distance/1000,min:rt.duration/60,source:'Estándar',eta:new Date(Date.now()+rt.duration*1000),delayMin:0}));
+    routeAlternatives=dedupRouteAlternatives(routeAlternatives); /* v4.3 */
     trafficLive=false; trafficDelayMin=0; routeEta=routeAlternatives[0].eta;
     applySelectedRoute();
   }catch(e){
     const km=haversine(a.lat,a.lng,b.lat,b.lng)*1.3;
-    routeAlternatives=[{geo:{type:'LineString',coordinates:[[a.lng,a.lat],[b.lng,b.lat]]},km,min:km/35*60,source:'Estimada (línea recta)',eta:new Date(Date.now()+(km/35*60)*60000),delayMin:0}];
+    routeAlternatives=[{geo:{type:'LineString',coordinates:[[a.lng,a.lat],[b.lng,b.lat]]},km,min:km/35*60,source:'Estimada',eta:new Date(Date.now()+(km/35*60)*60000),delayMin:0}];
     trafficLive=false; trafficDelayMin=0; routeEta=routeAlternatives[0].eta;
     applySelectedRoute();
     toast('No se pudo calcular la ruta por carretera; distancia estimada.','');
@@ -2221,13 +2326,13 @@ function renderRouteOptions(){
     const label='Ruta '+(i+1)+(i===0?' · la más rápida':'');
     return '<button type="button" data-route="'+i+'" class="flex w-full items-center justify-between gap-2 rounded-xl border px-3.5 py-3 text-left transition '+(sel?'border-2 border-slate-900 dark:border-white bg-slate-50 dark:bg-slate-800':'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-slate-400')+'">'
       +'<span class="min-w-0"><span class="block text-sm font-bold text-slate-900 dark:text-white">'+esc(label)+'</span>'
-      +'<span class="block text-xs text-slate-500 dark:text-slate-400">'+alt.km.toFixed(1)+' km · '+Math.round(alt.min)+' min · llega '+fmtTime(alt.eta)+' · '+esc(alt.source)+'</span></span>'
+      +'<span class="block text-xs text-slate-500 dark:text-slate-400">'+alt.km.toFixed(1)+' km · '+Math.round(alt.min)+' min · llega '+fmtTime(alt.eta)+' · '+esc(routeSourceLabel(alt.source))+'</span></span>'
       +'<span class="shrink-0 font-mono text-base font-black text-slate-900 dark:text-white">'+money(r.total)+'</span></button>';
   }).join('');
   list.querySelectorAll('[data-route]').forEach(b=>{b.onclick=()=>selectRoute(Number(b.dataset.route));});
 }
 function drawRoute(geo,km,min,source){
-  routeGeo=geo; routeKm=km; routeMin=min; routeSource=source;
+  routeGeo=geo; routeKm=km; routeMin=min; routeSource=routeSourceLabel(source);
   if(map){
     if(routeLayer)map.removeLayer(routeLayer);
     if(routeDashLayer)map.removeLayer(routeDashLayer);
@@ -2881,11 +2986,11 @@ function loadQuoteState(){
     if(typeof s.routeKm!=='number'||!isFinite(s.routeKm)||s.routeKm<=0)return null;
     let alts=Array.isArray(s.alternatives)?s.alternatives.filter(_validAlt):[];
     if(!alts.length){
-      alts=[{geo:{type:'LineString',coordinates:[[s.origin.lng,s.origin.lat],[s.destination.lng,s.destination.lat]]},km:s.routeKm,min:(typeof s.routeMin==='number'&&isFinite(s.routeMin)&&s.routeMin>=0?s.routeMin:0),source:(typeof s.routeSource==='string'&&s.routeSource)?s.routeSource:'—',eta:null,delayMin:0}];
+      alts=[{geo:{type:'LineString',coordinates:[[s.origin.lng,s.origin.lat],[s.destination.lng,s.destination.lat]]},km:s.routeKm,min:(typeof s.routeMin==='number'&&isFinite(s.routeMin)&&s.routeMin>=0?s.routeMin:0),source:routeSourceLabel((typeof s.routeSource==='string'&&s.routeSource)?s.routeSource:'—'),eta:null,delayMin:0}];
     }
     let idx=Number(s.selectedIdx); if(!Number.isInteger(idx)||idx<0||idx>=alts.length)idx=0;
     if(s.quote&&typeof s.quote.total!=='number')return null;
-    return {origin:s.origin,destination:s.destination,vehicle:(typeof s.vehicle==='string'&&s.vehicle)?s.vehicle:'auto',roundTrip:!!s.roundTrip,routeKm:s.routeKm,routeMin:(typeof s.routeMin==='number'&&isFinite(s.routeMin)&&s.routeMin>=0?s.routeMin:0),routeSource:(typeof s.routeSource==='string'&&s.routeSource)?s.routeSource:'—',alternatives:alts,selectedIdx:idx,quote:s.quote||null};
+    return {origin:s.origin,destination:s.destination,vehicle:(typeof s.vehicle==='string'&&s.vehicle)?s.vehicle:'auto',roundTrip:!!s.roundTrip,routeKm:s.routeKm,routeMin:(typeof s.routeMin==='number'&&isFinite(s.routeMin)&&s.routeMin>=0?s.routeMin:0),routeSource:routeSourceLabel((typeof s.routeSource==='string'&&s.routeSource)?s.routeSource:'—'),alternatives:alts.map(function(a){return {geo:a.geo,km:a.km,min:a.min,source:routeSourceLabel(a.source),eta:a.eta,delayMin:a.delayMin||0};}),selectedIdx:idx,quote:s.quote||null};
   }catch(e){return null;}
 }
 function paintFareFromQuote(q){
@@ -2920,7 +3025,11 @@ function restoreSavedQuote(){
     $('originInput').value=s.origin.address; $('destInput').value=s.destination.address;
     const parsed=parseAddress(s.destination.address); if(parsed&&parsed.number)$('destNumber').value=parsed.number;
     routeAlternatives=s.alternatives.map(function(a){return {geo:a.geo,km:a.km,min:a.min,source:a.source||'—',eta:a.eta?new Date(a.eta):new Date(Date.now()+a.min*60000),delayMin:a.delayMin||0};});
-    selectedRouteIdx=s.selectedIdx;
+    /* v4.3: dedup de las alternativas guardadas; la selección sigue a la ruta elegida. */
+    var _selObj=routeAlternatives[s.selectedIdx]||null;
+    routeAlternatives=dedupRouteAlternatives(routeAlternatives);
+    selectedRouteIdx=_selObj?routeAlternatives.indexOf(_selObj):0;
+    if(selectedRouteIdx<0)selectedRouteIdx=0;
     const alt=routeAlternatives[selectedRouteIdx];
     routeKm=s.routeKm; routeMin=s.routeMin; routeSource=s.routeSource;
     routeEta=new Date(Date.now()+alt.min*60000); trafficDelayMin=alt.delayMin||0; trafficLive=false;
@@ -2949,7 +3058,7 @@ async function refreshSavedRoute(){
       const url='https://api.tomtom.com/routing/1/calculateRoute/'+wp+'/json?key='+encodeURIComponent(config.cotizador.tomtomKey)+'&routeType='+(tr.routeType||'fastest')+'&traffic=true&maxAlternatives=3'+(avoid.length?'&avoid='+avoid.join(','):'');
       const r=await fetch(url);
       if(r.ok){const d=await r.json(); const routes=(d.routes||[]).slice(0,3);
-        if(routes.length){alts=routes.map(function(rt){const coords=[]; (rt.legs||[]).forEach(function(l){(l.points||[]).forEach(function(p){coords.push([p.longitude,p.latitude]);});}); const tt=rt.summary.travelTimeInSeconds||0, nt=rt.summary.noTrafficTravelTimeInSeconds||tt; return {geo:{type:'LineString',coordinates:coords},km:rt.summary.lengthInMeters/1000,min:tt/60,source:'TomTom',eta:new Date(Date.now()+tt*1000),delayMin:Math.max(0,Math.round((tt-nt)/60))};}); trafficLive=true; trafficDelayMin=alts[0].delayMin;}}
+        if(routes.length){alts=routes.map(function(rt){const coords=[]; (rt.legs||[]).forEach(function(l){(l.points||[]).forEach(function(p){coords.push([p.longitude,p.latitude]);});}); const tt=rt.summary.travelTimeInSeconds||0, nt=rt.summary.noTrafficTravelTimeInSeconds||tt; return {geo:{type:'LineString',coordinates:coords},km:rt.summary.lengthInMeters/1000,min:tt/60,source:'En vivo',eta:new Date(Date.now()+tt*1000),delayMin:Math.max(0,Math.round((tt-nt)/60))};}); trafficLive=true; trafficDelayMin=alts[0].delayMin;}}
     }
   }catch(e){alts=null;}
   if(!alts){
@@ -2958,11 +3067,12 @@ async function refreshSavedRoute(){
       const u='https://router.project-osrm.org/route/v1/driving/'+coordsStr+'?overview=full&geometries=geojson&alternatives=true';
       const r=await fetch(u); if(!r.ok)throw new Error('OSRM');
       const d=await r.json(); if(!d.routes||!d.routes.length)throw new Error('OSRM');
-      alts=d.routes.slice(0,3).map(function(rt){return {geo:rt.geometry,km:rt.distance/1000,min:rt.duration/60,source:'OSRM',eta:new Date(Date.now()+rt.duration*1000),delayMin:0};});
+      alts=d.routes.slice(0,3).map(function(rt){return {geo:rt.geometry,km:rt.distance/1000,min:rt.duration/60,source:'Estándar',eta:new Date(Date.now()+rt.duration*1000),delayMin:0};});
       trafficLive=false; trafficDelayMin=0;
     }catch(e){return;}
   }
   if(!alts||!alts.length)return;
+  alts=dedupRouteAlternatives(alts); /* v4.3 */
   routeAlternatives=alts; selectedRouteIdx=0;
   routeEta=alts[0].eta; trafficDelayMin=alts[0].delayMin||0;
   applySelectedRoute();
@@ -3415,7 +3525,7 @@ function bindAdminTab(tab){
     function exampleQuote(){
       const r=computePricing(3.2,10);
       const p=config.pricing;
-      return {folio:'COT-EJEMPLO',dateText:new Date().toLocaleString('es-MX'),customer:{name:'Ana Pérez',phone:'+52 3141234567',dialCode:'+52'},origin:{address:'Marina Las Hadas, Fracc. Península, Manzanillo',lat:19.1024,lng:-104.3411},destination:{address:'Av. Elías Zamora Verduzco, Salagua, Manzanillo, Colima',lat:19.1185,lng:-104.3331,number:'125',references:''},stops:[],km:r.distance,minutes:r.minutes,roundTrip:false,vehicle:'auto',fuel:'Magna',routeSource:'TomTom',breakdown:{base:p.base,perKm:p.perKm,perMin:p.perMin,kmCost:r.kmCost,minCost:r.minCost,serviceFee:p.serviceFee,fuelCost:r.fuelCost,liters:r.liters,fuelPrice:p.fuelPrice.Magna||0,discount:r.discount,total:r.total},total:r.total,etaText:'Llegada '+fmtTime(new Date(Date.now()+10*60000))+' (10 min)',trafficDelayMin:0,trafficLive:true};
+      return {folio:'COT-EJEMPLO',dateText:new Date().toLocaleString('es-MX'),customer:{name:'Ana Pérez',phone:'+52 3141234567',dialCode:'+52'},origin:{address:'Marina Las Hadas, Fracc. Península, Manzanillo',lat:19.1024,lng:-104.3411},destination:{address:'Av. Elías Zamora Verduzco, Salagua, Manzanillo, Colima',lat:19.1185,lng:-104.3331,number:'125',references:''},stops:[],km:r.distance,minutes:r.minutes,roundTrip:false,vehicle:'auto',fuel:'Magna',routeSource:'En vivo',breakdown:{base:p.base,perKm:p.perKm,perMin:p.perMin,kmCost:r.kmCost,minCost:r.minCost,serviceFee:p.serviceFee,fuelCost:r.fuelCost,liters:r.liters,fuelPrice:p.fuelPrice.Magna||0,discount:r.discount,total:r.total},total:r.total,etaText:'Llegada '+fmtTime(new Date(Date.now()+10*60000))+' (10 min)',trafficDelayMin:0,trafficLive:true};
     }
     let _liveTimer=null;
     async function refreshTicketLivePreview(){
@@ -3447,8 +3557,8 @@ function bindAdminTab(tab){
   if(tab==='historial'){
     const s=$('histSearch'); if(s)s.oninput=()=>{const q=norm(s.value);document.querySelectorAll('#histList .history-item').forEach(el=>{el.style.display=!q||el.dataset.q.includes(q)?'':'none';});};
     const ex=$('exportHist'); if(ex)ex.onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(loadHistory(),null,2)],{type:'application/json'}));a.download='cotizaciones.json';a.click();};
-    document.querySelectorAll('[data-view]').forEach(b=>{b.onclick=()=>{const q=loadHistory()[Number(b.dataset.view)];if(!q)return;currentQuote=q;routeKm=q.km;routeMin=q.minutes;routeSource=q.routeSource||'—';$('adminModal').classList.remove('open');$('ticketModal').classList.add('open');renderTicket();};});
-    document.querySelectorAll('[data-dl]').forEach(b=>{b.onclick=async()=>{const q=loadHistory()[Number(b.dataset.dl)];if(!q)return;currentQuote=q;routeKm=q.km;routeMin=q.minutes;await captureMapImage();await downloadJpeg();};});
+    document.querySelectorAll('[data-view]').forEach(b=>{b.onclick=()=>{const q=loadHistory()[Number(b.dataset.view)];if(!q)return;currentQuote=q;currentQuote.routeSource=routeSourceLabel(q.routeSource);routeKm=q.km;routeMin=q.minutes;routeSource=routeSourceLabel(q.routeSource);$('adminModal').classList.remove('open');$('ticketModal').classList.add('open');renderTicket();};});
+    document.querySelectorAll('[data-dl]').forEach(b=>{b.onclick=async()=>{const q=loadHistory()[Number(b.dataset.dl)];if(!q)return;currentQuote=q;currentQuote.routeSource=routeSourceLabel(q.routeSource);routeKm=q.km;routeMin=q.minutes;await captureMapImage();await downloadJpeg();};});
     document.querySelectorAll('[data-del]').forEach(b=>{b.onclick=()=>{const h=loadHistory();const i=Number(b.dataset.del);if(isNaN(i)||i<0||i>=h.length)return;h.splice(i,1);saveHistory(h);renderAdminTab('historial');toast('Cotización eliminada.','ok');};});
     const ch=$('clearHist'); if(ch)ch.onclick=()=>{if(!loadHistory().length)return;if(!confirm('¿Borrar todo el historial de cotizaciones de este navegador? Esta acción no se puede deshacer.'))return;saveHistory([]);renderAdminTab('historial');toast('Historial borrado.','ok');};
   }
